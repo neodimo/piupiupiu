@@ -12,8 +12,10 @@ var _gameover_label: Label
 var _exp_bar: ProgressBar
 var _levelup_label: Label
 var _level_label: Label
+var _fps_label: Label
 var _bgm: AudioStreamPlayer
 var _upgrade_menu: UpgradeMenu
+var _fps_sample_time := 0.0
 
 func _ready() -> void:
 	instance = self
@@ -28,6 +30,7 @@ func _ready() -> void:
 	_exp_bar = $HUD/ExpBar
 	_levelup_label = $HUD/LevelUp
 	_level_label = $HUD/Level
+	_fps_label = $HUD/FPS
 	_upgrade_menu = UpgradeMenu.new()
 	add_child(_upgrade_menu)
 	_upgrade_menu.chosen.connect(_on_upgrade_chosen)
@@ -40,6 +43,14 @@ func _ready() -> void:
 		_apply_safe_area.call_deferred()
 	if OS.has_environment("PIU_CAPTURE"):
 		_capture_after(float(OS.get_environment("PIU_CAPTURE")))
+
+func _process(delta: float) -> void:
+	# Sample four times a second: legible on-device, negligible HUD churn.
+	_fps_sample_time += delta
+	if _fps_sample_time >= 0.25:
+		_fps_sample_time = 0.0
+		if _fps_label:
+			_fps_label.text = "FPS  %d" % Engine.get_frames_per_second()
 
 ## Inset the HUD out of the iPhone Dynamic Island / notch (top) and the home
 ## indicator (bottom), using the OS-reported safe area mapped into viewport space.
@@ -68,6 +79,9 @@ func _apply_safe_area() -> void:
 	if _exp_bar:
 		_exp_bar.offset_top = -24.0 - bottom
 		_exp_bar.offset_bottom = -bottom
+	if _fps_label:
+		_fps_label.offset_top = -76.0 - bottom
+		_fps_label.offset_bottom = -28.0 - bottom
 
 ## Push the dialable post-processing settings into the live environment + shader.
 func _apply_post_fx() -> void:
