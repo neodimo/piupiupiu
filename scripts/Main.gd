@@ -16,6 +16,7 @@ var _fps_label: Label
 var _bgm: AudioStreamPlayer
 var _upgrade_menu: UpgradeMenu
 var _fps_sample_time := 0.0
+var _duo: DuoLayer
 
 func _ready() -> void:
 	instance = self
@@ -31,6 +32,8 @@ func _ready() -> void:
 	_levelup_label = $HUD/LevelUp
 	_level_label = $HUD/Level
 	_fps_label = $HUD/FPS
+	_duo = DuoLayer.new()
+	add_child(_duo)
 	_upgrade_menu = UpgradeMenu.new()
 	add_child(_upgrade_menu)
 	_upgrade_menu.chosen.connect(_on_upgrade_chosen)
@@ -41,6 +44,9 @@ func _ready() -> void:
 	else:
 		_start_music()
 		_apply_safe_area.call_deferred()
+		# Folding/unfolding an iPhone Duo resizes the window and moves the
+		# cutouts, so the insets must follow.
+		get_tree().root.size_changed.connect(_apply_safe_area)
 	if OS.has_environment("PIU_CAPTURE"):
 		_capture_after(float(OS.get_environment("PIU_CAPTURE")))
 
@@ -79,6 +85,8 @@ func _apply_safe_area() -> void:
 	if _exp_bar:
 		_exp_bar.offset_top = -24.0 - bottom
 		_exp_bar.offset_bottom = -bottom
+	if _duo:
+		_duo.set_bottom_inset(bottom)
 	if _fps_label:
 		_fps_label.offset_top = -76.0 - bottom
 		_fps_label.offset_bottom = -28.0 - bottom

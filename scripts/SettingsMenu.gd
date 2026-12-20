@@ -83,6 +83,9 @@ func _ready() -> void:
 	_title(vbox, "PLAYER FEEL", 40)
 	_slider(vbox, "Grid Distortion", Settings.player_distortion, 4.0, 35.0, 0.5, func(v):
 		Settings.player_distortion = v)
+	_toggle(vbox, "Duo Mode (foldable)", Settings.duo_mode, func(on):
+		Settings.duo_mode = on
+		DuoDisplay.settings_changed())
 
 	_title(vbox, "ENEMY TESTING", 40)
 	_toggle(vbox, "Basic / Green", Settings.enemy_basic_enabled, func(on):

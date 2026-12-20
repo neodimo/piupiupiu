@@ -8,6 +8,7 @@ func _ready() -> void:
 	layer = 6
 	_build_ui()
 	_apply_safe_area.call_deferred()
+	get_tree().root.size_changed.connect(_apply_safe_area)
 
 func _build_ui() -> void:
 	var pause_button := Button.new()

@@ -144,12 +144,23 @@ func _autopilot(delta: float) -> void:
 	_joy_vec = (target - global_position).limit_length(joystick_radius) / joystick_radius
 
 func _fire() -> void:
+	fire_volley(global_position, 1.0, true)
+
+func is_alive() -> bool:
+	return _alive
+
+func fire_period_current() -> float:
+	return _cur_fire_period
+
+## One volley from `origin`, aimed at the enemy nearest that origin. Shared by
+## the ship and the Duo-mode Echo twin (which fires without drones).
+func fire_volley(origin: Vector2, damage_scale: float = 1.0, with_drones: bool = false) -> void:
 	if projectile_scene == null:
 		return
-	var enemy := _nearest_enemy()
+	var enemy := _nearest_enemy_to(origin)
 	var base_dir := Vector2.UP
 	if enemy != null:
-		base_dir = (enemy.global_position - global_position).normalized()
+		base_dir = (enemy.global_position - origin).normalized()
 	var spread_step := 0.18
 	var half := (_shot_count - 1) * 0.5
 	for i in _shot_count:
@@ -157,8 +168,10 @@ func _fire() -> void:
 		var dir := base_dir.rotated(angle)
 		var shot := projectile_scene.instantiate()
 		get_parent().add_child(shot)
-		shot.global_position = global_position
-		shot.setup(dir, _projectile_damage, _projectile_pierce)
+		shot.global_position = origin
+		shot.setup(dir, _projectile_damage * damage_scale, _projectile_pierce)
+	if not with_drones:
+		return
 	# Orbit drones visibly escort the ship and fire independently from their
 	# current positions. One upgrade therefore changes both the silhouette and
 	# the combat pattern.
@@ -170,13 +183,16 @@ func _fire() -> void:
 		var drone_shot := projectile_scene.instantiate()
 		get_parent().add_child(drone_shot)
 		drone_shot.global_position = drone_pos
-		drone_shot.setup(drone_dir, _projectile_damage * 0.80, _projectile_pierce)
+		drone_shot.setup(drone_dir, _projectile_damage * 0.80 * damage_scale, _projectile_pierce)
 
 func _nearest_enemy() -> Node2D:
+	return _nearest_enemy_to(global_position)
+
+func _nearest_enemy_to(origin: Vector2) -> Node2D:
 	var best: Node2D = null
 	var best_d := INF
 	for e in get_tree().get_nodes_in_group("enemies"):
-		var d: float = global_position.distance_squared_to(e.global_position)
+		var d: float = origin.distance_squared_to(e.global_position)
 		if d < best_d:
 			best_d = d
 			best = e
