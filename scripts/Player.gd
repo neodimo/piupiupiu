@@ -36,12 +36,13 @@ func _ready() -> void:
 	_cur_fire_period = fire_period
 	add_to_group("player")
 	var sprite := $Sprite as AnimatedSprite2D
-	sprite.sprite_frames = SheetAnim.build(load("res://art/player_sheet.png"), 36, 18.0)
+	Look.sprite(sprite, "player", 0.66)
 	sprite.play("default")
 	_drone_ring = DroneRing.new()
 	add_child(_drone_ring)
 	_trail = PlayerTrail.new()
 	_trail.z_index = -2
+	_trail.top_level = true   # its points are places in the arena, not on the ship
 	add_child(_trail)
 	_trail.track(global_position, 0.0)
 	# The finger's old position means nothing once the screen changes shape.
@@ -137,7 +138,7 @@ func _draw() -> void:
 	var e := _nearest_enemy()
 	if e == null:
 		return
-	draw_line(Vector2.ZERO, to_local(e.global_position), Color(0.5, 1.1, 2.0, 0.28), 2.0, true)
+	draw_line(Vector2.ZERO, to_local(e.global_position), Color(0.6, 0.9, 1.6, 0.22), 3.0, true)
 
 ## Demo autopilot for the title-screen background: drift on a lissajous path
 ## while steering away from the nearest enemy. Just needs to look alive.
@@ -247,14 +248,16 @@ class DroneRing extends Node2D:
 		return global_position + Vector2.from_angle(phase + TAU * index / count) * 105.0
 
 	func _draw() -> void:
+		if count > 0:
+			draw_arc(Vector2.ZERO, 105.0, 0.0, TAU, 64, Color(0.8, 0.6, 1.4, 0.16), 3.0, true)
 		for i in count:
 			var p := Vector2.from_angle(phase + TAU * i / count) * 105.0
-			draw_circle(p, 17.0, Color(1.4, 0.45, 2.0, 0.24))
-			draw_circle(p, 9.0, Color(1.7, 0.65, 2.3, 1.0))
-			draw_arc(p, 19.0, phase, phase + PI * 1.4, 16, Color(0.5, 1.4, 2.2, 0.9), 2.5)
+			draw_circle(p, 17.0, Color(1.4, 0.45, 2.0, 0.24), true, -1.0, true)
+			draw_circle(p, 9.0, Color(1.7, 0.65, 2.3, 1.0), true, -1.0, true)
+			draw_arc(p, 19.0, phase, phase + PI * 1.4, 24, Color(0.5, 1.4, 2.2, 0.9), 2.5, true)
 
 ## Long, tapered HDR ribbon made from recent player positions. The bright head
-## and soft magenta/cyan wake are caught by the WorldEnvironment bloom.
+## and soft violet wake are caught by the WorldEnvironment bloom.
 class PlayerTrail extends Node2D:
 	const MAX_AGE := 1.45
 	const SAMPLE_TIME := 0.035
@@ -284,10 +287,9 @@ class PlayerTrail extends Node2D:
 			var t := clampf(_ages[i] / MAX_AGE, 0.0, 1.0)
 			var alpha := pow(1.0 - t, 1.55)
 			var width := lerpf(26.0, 1.5, t)
-			var color := Color(0.32 + t * 0.9, 1.25 - t * 0.55, 2.0, alpha * 0.74)
-			# Wide translucent pass becomes the soft neon halo; the narrow core
-			# keeps the wake clean and fast rather than smoky.
-			draw_line(_points[i], _points[i + 1], Color(color.r, color.g, color.b, alpha * 0.16), width * 2.7, true)
+			var color := Color(0.55 + t, 0.95 - t * 0.55, 1.75, alpha * 0.6)
+			# Round joints keep the ribbon smooth through a tight turn.
+			draw_circle(_points[i], width * 0.5, color, true, -1.0, true)
 			draw_line(_points[i], _points[i + 1], color, width, true)
 		if _ages[0] < 0.16:
 			var head_alpha := 1.0 - _ages[0] / 0.16

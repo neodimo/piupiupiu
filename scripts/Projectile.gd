@@ -13,6 +13,12 @@ func setup(dir: Vector2, damage: float = 50.0, pierces: int = 0) -> void:
 	_pierces_left = pierces
 	rotation = dir.angle() + PI * 0.5
 
+func _draw() -> void:
+	const COLOR := Color(0.75, 1.5, 2.2)
+	draw_line(Vector2(0, -15), Vector2(0, 15), COLOR, 7.0, true)
+	draw_circle(Vector2(0, -15), 3.5, COLOR, true, -1.0, true)
+	draw_circle(Vector2(0, 15), 3.5, COLOR, true, -1.0, true)
+
 func _physics_process(delta: float) -> void:
 	global_position += _dir * speed * delta
 	# Lasers comb the surface as they travel. Sampling instead of firing every

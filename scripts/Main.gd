@@ -1,40 +1,26 @@
 extends Node2D
 class_name Main
-## Root bootstrap: camera, grid, player, spawner, HUD wiring.
+## Root bootstrap: camera, grid, player, spawner, menus.
 
 static var instance: Main
 ## When true this Main is an unfocused background demo (title screen): the
 ## player auto-plays and never dies, and the HUD/music stay quiet.
 static var demo_mode: bool = false
 
-var _score_label: Label
-var _gameover_label: Label
-var _exp_bar: ProgressBar
-var _levelup_label: Label
-var _level_label: Label
-var _fps_label: Label
-var _version_label: Label
+var _hud: Hud
 var _bgm: AudioStreamPlayer
 var _upgrade_menu: UpgradeMenu
-var _fps_sample_time := 0.0
 var _echo: EchoTwin
 
 func _ready() -> void:
 	instance = self
 	_apply_post_fx()
 	GameSession.reset()
-	GameSession.score_changed.connect(_on_score_changed)
 	GameSession.game_over.connect(_on_game_over)
-	GameSession.exp_changed.connect(_on_exp_changed)
 	GameSession.leveled_up.connect(_on_leveled_up)
-	_score_label = $HUD/Score
-	_gameover_label = $HUD/GameOver
-	_exp_bar = $HUD/ExpBar
-	_levelup_label = $HUD/LevelUp
-	_level_label = $HUD/Level
-	_fps_label = $HUD/FPS
-	_version_label = $HUD/Version
-	_version_label.text = "v%s" % ProjectSettings.get_setting("application/config/version")
+	add_child(Backdrop.new())
+	_hud = $HUD/Hud
+	_hud.pause_button.pressed.connect($PauseMenu.open_menu)
 	_echo = EchoTwin.new()
 	add_child(_echo)
 	var apron := ArenaApron.new()
@@ -43,38 +29,12 @@ func _ready() -> void:
 	_upgrade_menu = UpgradeMenu.new()
 	add_child(_upgrade_menu)
 	_upgrade_menu.chosen.connect(_on_upgrade_chosen)
-	_gameover_label.visible = false
-	_on_score_changed(0, 1)
 	if demo_mode:
 		$HUD.visible = false
 	else:
 		_start_music()
-	_layout_hud()
-	ScreenLayout.changed.connect(_layout_hud)
 	if OS.has_environment("PIU_CAPTURE"):
 		_capture_after(float(OS.get_environment("PIU_CAPTURE")))
-
-func _process(delta: float) -> void:
-	# Sample four times a second: legible on-device, negligible HUD churn.
-	_fps_sample_time += delta
-	if _fps_sample_time >= 0.25:
-		_fps_sample_time = 0.0
-		if _fps_label:
-			_fps_label.text = "FPS  %d" % Engine.get_frames_per_second()
-
-## Lay the HUD out inside the safe area; results and announcements go in the
-## info half so they never sit on the iPhone Duo's crease.
-func _layout_hud() -> void:
-	var safe: Rect2 = ScreenLayout.safe
-	var info: Rect2 = ScreenLayout.info
-	_score_label.position = safe.position + Vector2(40.0, 30.0)
-	# Left of the pause button, on the same row.
-	ScreenLayout.place(_level_label, Rect2(PauseMenu.button_rect().position.x - 240.0, safe.position.y + 40.0, 220.0, 60.0))
-	ScreenLayout.place(_exp_bar, Rect2(safe.position.x, safe.end.y - 24.0, safe.size.x, 24.0))
-	ScreenLayout.place(_fps_label, Rect2(safe.position.x + 28.0, safe.end.y - 76.0, 192.0, 48.0))
-	ScreenLayout.place(_version_label, Rect2(safe.end.x - 220.0, safe.end.y - 72.0, 190.0, 44.0))
-	ScreenLayout.place(_levelup_label, Rect2(info.position.x, info.position.y + info.size.y * 0.18, info.size.x, 90.0))
-	ScreenLayout.place(_gameover_label, Rect2(info.position.x, info.get_center().y - 190.0, info.size.x, 380.0))
 
 ## Push the dialable post-processing settings into the live environment + shader.
 func _apply_post_fx() -> void:
@@ -108,22 +68,7 @@ func _capture_after(secs: float) -> void:
 	img.save_png("res://_capture.png")
 	get_tree().quit()
 
-func _on_score_changed(score: int, mult: int) -> void:
-	if _score_label:
-		_score_label.text = "%d   x%d" % [score, mult]
-
-func _on_exp_changed(current_exp: int, required_exp: int, _lv: int) -> void:
-	if _exp_bar:
-		_exp_bar.max_value = required_exp
-		_exp_bar.value = current_exp
-	if _level_label:
-		_level_label.text = "LV %d" % _lv
-
 func _on_leveled_up(lv: int) -> void:
-	if _levelup_label:
-		_levelup_label.modulate.a = 1.0
-		var t := create_tween()
-		t.tween_property(_levelup_label, "modulate:a", 0.0, 1.4)
 	if not demo_mode and _upgrade_menu:
 		_upgrade_menu.present(lv)
 
@@ -140,15 +85,7 @@ func _on_game_over() -> void:
 		var t := create_tween()
 		t.tween_property(_bgm, "volume_db", -40.0, 1.2)
 		t.tween_callback(_bgm.stop)
-	if _gameover_label:
-		var hs := GameSession.high_score
-		var sc := GameSession.current_score
-		_gameover_label.text = "GAME OVER\n%d" % sc
-		if hs > sc:
-			_gameover_label.text += "\nBEST  %d" % hs
-		else:
-			_gameover_label.text += "\nNEW BEST!"
-		_gameover_label.visible = true
+	_hud.show_result(GameSession.current_score, GameSession.high_score)
 	Settings.buzz(120)
 	get_tree().create_timer(3.0).timeout.connect(func(): get_tree().reload_current_scene())
 
@@ -160,8 +97,7 @@ static func spawn_score_popup(pos: Vector2, points: int, color: Color = Color(1.
 		return
 	var lbl := Label.new()
 	lbl.text = "+%d" % points
-	lbl.add_theme_font_size_override("font_size", 60)
-	lbl.add_theme_color_override("font_color", color)
+	Look.style(lbl, 44, color)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.z_index = 60
 	lbl.pivot_offset = Vector2(60, 40)
@@ -181,29 +117,15 @@ static func spawn_score_popup(pos: Vector2, points: int, color: Color = Color(1.
 
 ## Per-enemy death VFX — faithful to the Unity enemyDeath prefab: a burst of
 ## small plain glowing dots that fly out fast and fade (NOT the star sprite;
-## that Explosion-stars art was a separate effect). Round dots read as soft
-## glows through the bloom. Tinted to the enemy; `big` for the tougher types.
-static var _dot_tex: Texture2D
-static func _dot() -> Texture2D:
-	if _dot_tex == null:
-		var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)
-		var c := Vector2(11.5, 11.5)
-		for y in 24:
-			for x in 24:
-				var d := Vector2(x, y).distance_to(c) / 12.0
-				var a := clampf(1.0 - d, 0.0, 1.0)
-				a = a * a   # soft falloff
-				img.set_pixel(x, y, Color(1, 1, 1, a))
-		_dot_tex = ImageTexture.create_from_image(img)
-	return _dot_tex
-
+## that Explosion-stars art was a separate effect). Tinted to the enemy; `big` for the tougher types.
 static func spawn_death_vfx(pos: Vector2, color: Color = Color(0.5, 0.9, 1.0), big: bool = false) -> void:
 	if instance == null:
 		return
 	var p := CPUParticles2D.new()
 	instance.add_child(p)
 	p.global_position = pos
-	p.texture = _dot()
+	p.texture = Look.dot()
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	p.emitting = true
 	p.one_shot = true
 	p.explosiveness = 1.0
@@ -214,8 +136,8 @@ static func spawn_death_vfx(pos: Vector2, color: Color = Color(0.5, 0.9, 1.0), b
 	p.spread = 180.0
 	p.damping_min = 120.0
 	p.damping_max = 220.0
-	p.scale_amount_min = 2.2 if big else 1.6
-	p.scale_amount_max = 5.0 if big else 3.4
+	p.scale_amount_min = 0.22 if big else 0.16
+	p.scale_amount_max = 0.60 if big else 0.41
 	var sc := Curve.new()
 	sc.add_point(Vector2(0.0, 1.0))
 	sc.add_point(Vector2(1.0, 0.0))

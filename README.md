@@ -13,6 +13,11 @@ Open the folder in Godot, or: `godot4 res://scenes/Main.tscn`
 Player drag-move + auto-fire at nearest enemy, homing enemies, ramping wave spawner, score/multiplier, and a native mass-spring "vector grid" background (SpringGrid.gd) rebuilt from the Unity VectorGrid asset. Art (player/enemy sprite sheets, music) reused from the Unity build.
 
 
+## Look
+"Midnight neon": rounded frosted-glass panels over a glowing net. `scripts/Look.gd` holds the colours, type sizes and controls, and `scripts/Glass.gd` with `art/glass.gdshader` makes the frosted panels, so new screens should be built from those two. The glass caps how bright the picture behind it may get (`cap`), which keeps text at 5:1 contrast or better even over pure white. Put panels that show together on one CanvasLayer: the engine copies the screen once per layer that has glass.
+
+Sprites, icons and the logo are in `art/neon/`. The typeface is Quicksand, under the SIL Open Font License (`art/fonts/Quicksand-OFL.txt`), which ships inside the app.
+
 ## Screens
 `scripts/ScreenLayout.gd` is the only place that knows the shape of the screen. Every screen asks it for the safe area and for the two halves either side of the iPhone Duo's crease, and re-lays itself out when the phone is opened, closed or turned.
 

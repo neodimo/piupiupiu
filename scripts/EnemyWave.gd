@@ -3,7 +3,7 @@ extends Area2D
 ## strict straight line across the field. When it reaches the far side it turns
 ## 180° and retraces its path, back and forth. Its narrow pointy front always
 ## faces the direction it's moving. A row of them = a wall you weave through.
-## Own art: 2-frame neon triangle.
+## Own art: a rounded neon triangle.
 
 @export var patrol_speed: float = 260.0
 @export var max_health: float = 60.0
@@ -22,10 +22,7 @@ func _ready() -> void:
 	_health = max_health
 	add_to_group("enemies")
 	var sprite := $Sprite as AnimatedSprite2D
-	sprite.sprite_frames = SheetAnim.build_from_textures([
-		load("res://art/enemy_wave_1.png"), load("res://art/enemy_wave_2.png")
-	], 5.0)
-	sprite.frame = randi() % 2
+	Look.sprite(sprite, "wave", 0.58)
 	sprite.play("default")
 	_orient()
 

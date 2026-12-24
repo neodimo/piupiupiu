@@ -1,9 +1,12 @@
 extends Node2D
-## Title screen — the game runs as an unfocused blurred demo behind an animated
-## "piu piu piu" neon logo. Tap anywhere (except the settings button) to play.
+## Title screen — the game runs as a softened demo behind the "piu piu piu"
+## neon handwriting. Tap anywhere (except the settings button) to play.
 
 var _logo_rest: Rect2
 var _t := 0.0
+var _play: Button
+var _settings: Button
+var _version: Label
 
 func _ready() -> void:
 	# spin up the background demo BEFORE it enters the tree so its _ready sees demo mode
@@ -12,42 +15,55 @@ func _ready() -> void:
 	add_child(demo)
 	move_child(demo, 0)   # keep it underneath the blur + UI
 
-	$UI/Version.text = "v%s" % ProjectSettings.get_setting("application/config/version")
+	_play = Look.button(Glass.frost(200.0, Glass.MAIN), _start)
+	$UI.add_child(_play)
+	var arrow := Look.icon("play")
+	_play.add_child(arrow)
+	var words := Look.label("Tap to play", 60)
+	_play.add_child(words)
+	_play.resized.connect(func():
+		ScreenLayout.place(arrow, Rect2(36.0, (_play.size.y - 92.0) * 0.5, 92.0, 92.0))
+		ScreenLayout.place(words, Rect2(120.0, 0.0, _play.size.x - 156.0, _play.size.y)))
+	_settings = Look.button(Glass.frost(200.0), _open_settings)
+	_settings.tooltip_text = "Settings"
+	$UI.add_child(_settings)
+	var sliders := Look.icon("gear")
+	_settings.add_child(sliders)
+	Look.fill(sliders, 34.0)
+	_version = Look.label("v%s" % ProjectSettings.get_setting("application/config/version"), 26, Color(Look.SOFT, 0.6), 700, HORIZONTAL_ALIGNMENT_RIGHT)
+	$UI.add_child(_version)
+
 	_layout()
 	ScreenLayout.changed.connect(_layout)
-
-	var tap_label: Label = $UI/Tap
-	var t := create_tween().set_loops()
-	t.tween_property(tap_label, "modulate:a", 0.25, 0.9)
-	t.tween_property(tap_label, "modulate:a", 1.0, 0.9)
-
-	$UI/SettingsBtn.pressed.connect(_open_settings)
 
 ## Logo above the buttons on an upright phone; otherwise logo in one half and
 ## buttons in the other, so an opened iPhone Duo's crease falls between them.
 func _layout() -> void:
+	const TALL := 168.0
+	const GAP := 28.0
+	const WIDTH := 520.0 + GAP + TALL
 	var safe: Rect2 = ScreenLayout.safe
 	var logo := safe
-	var tap := safe
+	var row: Rect2
 	if ScreenLayout.split:
 		logo = ScreenLayout.info
-		tap = Rect2(ScreenLayout.centered(ScreenLayout.actions, Vector2(440, 290)))
+		row = ScreenLayout.centered(ScreenLayout.actions, Vector2(WIDTH, TALL))
 	else:
-		tap = Rect2(safe.get_center().x - 220.0, safe.end.y - 329.0, 440.0, 290.0)
-		logo.position.y += 13.0
-		logo.size.y = minf(1440.0, tap.position.y - 20.0 - logo.position.y)
-	_logo_rest = logo.grow_individual(-40.0, 0.0, -40.0, 0.0)
+		row = Rect2(safe.get_center().x - WIDTH * 0.5, safe.end.y - TALL - 130.0, WIDTH, TALL)
+		logo.position.y += 60.0
+		logo.size.y = row.position.y - 60.0 - logo.position.y
+	_logo_rest = logo.grow_individual(-30.0, -13.0, -30.0, -13.0)
 	ScreenLayout.place($UI/Logo, _logo_rest)
 	$UI/Logo.pivot_offset = _logo_rest.size * 0.5
-	ScreenLayout.place($UI/Tap, Rect2(tap.position, Vector2(tap.size.x, 90.0)))
-	ScreenLayout.place($UI/SettingsBtn, Rect2(tap.position + Vector2(40.0, 200.0), Vector2(tap.size.x - 80.0, 90.0)))
-	ScreenLayout.place($UI/Version, Rect2(safe.end.x - 220.0, safe.end.y - 56.0, 188.0, 44.0))
+	ScreenLayout.place(_play, Rect2(row.position, Vector2(row.size.x - GAP - TALL, TALL)))
+	ScreenLayout.place(_settings, Rect2(row.end.x - TALL, row.position.y, TALL, TALL))
+	ScreenLayout.place(_version, Rect2(safe.end.x - 230.0, safe.end.y - 56.0, 190.0, 40.0))
 
 ## Animated logo: gentle bob + breathing pulse around wherever it was placed.
 func _process(delta: float) -> void:
 	_t += delta
-	$UI/Logo.position.y = _logo_rest.position.y + 13.0 * (1.0 - cos(_t * TAU / 3.2))
-	$UI/Logo.scale = Vector2.ONE * (1.025 - 0.025 * cos(_t * TAU / 2.2))
+	$UI/Logo.position.y = _logo_rest.position.y + 13.0 * (1.0 - cos(_t * TAU / 3.2)) - 13.0
+	$UI/Logo.scale = Vector2.ONE * (0.985 - 0.015 * cos(_t * TAU / 2.2))
 
 func _open_settings() -> void:
 	Main.demo_mode = false

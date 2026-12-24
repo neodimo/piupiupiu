@@ -1,19 +1,20 @@
 shader_type canvas_item;
-// Out-of-focus darkened blur of whatever is rendered below — used to push the
-// live background demo behind the title UI.
+render_mode unshaded;
+// Softens the live demo behind the title and settings, using the engine's own
+// smaller copies of the screen: four samples a pixel.
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform float blur : hint_range(0.0, 6.0) = 2.2;
-uniform float dim : hint_range(0.0, 1.0) = 0.5;
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+// Softness in viewport units.
+uniform float softness : hint_range(0.0, 40.0) = 5.0;
+uniform vec4 tint : source_color = vec4(0.04, 0.02, 0.14, 0.22);
 
 void fragment() {
-	vec2 ps = SCREEN_PIXEL_SIZE * blur;
-	vec3 c = vec3(0.0);
-	for (int x = -2; x <= 2; x++) {
-		for (int y = -2; y <= 2; y++) {
-			c += texture(screen_tex, SCREEN_UV + vec2(float(x), float(y)) * ps).rgb;
-		}
-	}
-	c /= 25.0;
-	COLOR = vec4(c * dim, 1.0);
+	float px = max(fwidth(VERTEX.x), 1e-4);
+	float lod = max(log2(softness / px), 0.0);
+	vec2 s = SCREEN_PIXEL_SIZE * softness / px * 0.7;
+	vec3 c = textureLod(screen_tex, SCREEN_UV + vec2(-s.x, -s.y), lod).rgb;
+	c += textureLod(screen_tex, SCREEN_UV + vec2(s.x, -s.y), lod).rgb;
+	c += textureLod(screen_tex, SCREEN_UV + vec2(-s.x, s.y), lod).rgb;
+	c += textureLod(screen_tex, SCREEN_UV + vec2(s.x, s.y), lod).rgb;
+	COLOR = vec4(mix(c * 0.25, tint.rgb, tint.a), 1.0);
 }

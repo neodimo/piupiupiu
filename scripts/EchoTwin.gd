@@ -55,11 +55,11 @@ class Spine extends Node2D:
 			return
 		var a := _amount * (0.55 + 0.25 * sin(_t * 3.0))
 		draw_line(Vector2(0, -1760), Vector2(0, 1760), Color(1.4, 0.3, 1.9, a * 0.14), 30.0)
-		draw_line(Vector2(0, -1760), Vector2(0, 1760), Color(2.2, 0.8, 2.6, a), 3.0)
+		draw_line(Vector2(0, -1760), Vector2(0, 1760), Color(1.5, 0.62, 1.8, a), 3.0, true)
 		# sparks travelling along the seam
 		for i in 6:
 			var y := fposmod(_t * 520.0 + i * 586.0, 3520.0) - 1760.0
-			draw_circle(Vector2(0, y), 9.0, Color(2.6, 1.2, 2.8, _amount * 0.9))
+			draw_circle(Vector2(0, y), 9.0, Color(2.6, 1.2, 2.8, _amount * 0.9), true, -1.0, true)
 
 ## Mirror-image ship across the spine. Fires its own volleys, absorbs one hit
 ## (taking the enemy with it), then re-forms after a cooldown.
@@ -71,6 +71,10 @@ class Echo extends Node2D:
 	var _cool := 0.0
 	var _vis := 0.0
 	var _phase := 0.0
+	var _art: Texture2D = load("res://art/neon/player.png")
+
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	func appear() -> void:
 		create_tween().tween_property(self, "_vis", 1.0, 0.4)
@@ -112,7 +116,7 @@ class Echo extends Node2D:
 		if _vis <= 0.01:
 			return
 		var a := _vis * (1.0 if _alive else 0.18)
-		draw_circle(Vector2.ZERO, 34.0, Color(1.6, 0.4, 2.2, 0.18 * a))
-		var pts := PackedVector2Array([Vector2(0, -30), Vector2(22, 22), Vector2(0, 10), Vector2(-22, 22), Vector2(0, -30)])
-		draw_polyline(pts, Color(2.3, 0.8, 2.6, a), 4.0, true)
-		draw_arc(Vector2.ZERO, 42.0, _phase * 3.0, _phase * 3.0 + PI, 20, Color(0.6, 1.5, 2.4, 0.6 * a), 2.0, true)
+		# The ship's own rings, in the spine's pink.
+		draw_circle(Vector2.ZERO, 46.0, Color(1.6, 0.4, 2.2, 0.14 * a), true, -1.0, true)
+		draw_texture_rect(_art, Rect2(-80.0, -80.0, 160.0, 160.0), false, Color(1.7, 0.75, 1.5, a))
+		draw_arc(Vector2.ZERO, 60.0, _phase * 3.0, _phase * 3.0 + PI, 32, Color(2.0, 0.7, 1.7, 0.55 * a), 3.0, true)

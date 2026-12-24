@@ -3,6 +3,9 @@ extends Node
 ## Autoloaded. Mirrors the role of the Unity SaveGame/settings for the rewrite.
 
 const _PATH := "user://settings.cfg"
+## Which look the saved post-processing was tuned for. Values saved for an older
+## look are left behind once, so an update shows the new one as designed.
+const _LOOK := 2
 
 var music_volume: float = 0.8   # 0..1
 var sfx_volume: float = 0.9     # 0..1
@@ -11,9 +14,9 @@ var haptics: bool = true
 # Post-processing — dialable to find a sweet spot. Defaults match the tuned look.
 var fx_glow: float = 0.9        # glow intensity (0..3)
 var fx_bloom: float = 0.0       # global bloom / lift (0..0.6) — raises blacks, use sparingly
-var fx_aberration: float = 1.3  # chromatic aberration (0..5)
-var fx_vignette: float = 0.55   # edge darkening (0..1)
-var fx_grain: float = 0.012     # film grain (0..0.08)
+var fx_aberration: float = 0.35 # chromatic aberration (0..5)
+var fx_vignette: float = 0.38   # edge darkening (0..1)
+var fx_grain: float = 0.0       # film grain (0..0.08)
 var fx_saturation: float = 1.0  # color grade saturation (0..2)
 var fx_contrast: float = 1.0    # color grade contrast (0.5..1.8)
 var fx_brightness: float = 0.0  # color grade lift (-0.25..0.25)
@@ -46,6 +49,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "music", music_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("input", "haptics", haptics)
+	cfg.set_value("fx", "look", _LOOK)
 	cfg.set_value("fx", "glow", fx_glow)
 	cfg.set_value("fx", "bloom", fx_bloom)
 	cfg.set_value("fx", "aberration", fx_aberration)
@@ -70,15 +74,16 @@ func load_settings() -> void:
 	music_volume = cfg.get_value("audio", "music", music_volume)
 	sfx_volume = cfg.get_value("audio", "sfx", sfx_volume)
 	haptics = cfg.get_value("input", "haptics", haptics)
-	fx_glow = cfg.get_value("fx", "glow", fx_glow)
-	fx_bloom = cfg.get_value("fx", "bloom", fx_bloom)
-	fx_aberration = cfg.get_value("fx", "aberration", fx_aberration)
-	fx_vignette = cfg.get_value("fx", "vignette", fx_vignette)
-	fx_grain = cfg.get_value("fx", "grain", fx_grain)
-	fx_saturation = cfg.get_value("fx", "saturation", fx_saturation)
-	fx_contrast = cfg.get_value("fx", "contrast", fx_contrast)
-	fx_brightness = cfg.get_value("fx", "brightness", fx_brightness)
-	fx_lens_distortion = cfg.get_value("fx", "lens_distortion", fx_lens_distortion)
+	if int(cfg.get_value("fx", "look", 1)) == _LOOK:
+		fx_glow = cfg.get_value("fx", "glow", fx_glow)
+		fx_bloom = cfg.get_value("fx", "bloom", fx_bloom)
+		fx_aberration = cfg.get_value("fx", "aberration", fx_aberration)
+		fx_vignette = cfg.get_value("fx", "vignette", fx_vignette)
+		fx_grain = cfg.get_value("fx", "grain", fx_grain)
+		fx_saturation = cfg.get_value("fx", "saturation", fx_saturation)
+		fx_contrast = cfg.get_value("fx", "contrast", fx_contrast)
+		fx_brightness = cfg.get_value("fx", "brightness", fx_brightness)
+		fx_lens_distortion = cfg.get_value("fx", "lens_distortion", fx_lens_distortion)
 	player_distortion = cfg.get_value("gameplay", "player_distortion", player_distortion)
 	god_mode = cfg.get_value("debug", "god_mode", god_mode)
 	enemy_basic_enabled = cfg.get_value("enemies", "basic", enemy_basic_enabled)

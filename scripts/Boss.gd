@@ -43,11 +43,26 @@ func take_damage(amount: float) -> void:
 
 func _draw() -> void:
 	var beat := 1.0 + sin(_phase * 4.0) * 0.10
-	draw_circle(Vector2.ZERO, 115.0 * beat, Color(1.5, 0.12, 1.8, 0.16))
-	draw_circle(Vector2.ZERO, 78.0, Color(0.25, 0.04, 0.42, 1.0))
-	draw_arc(Vector2.ZERO, 100.0, _phase, _phase + PI * 1.55, 32, Color(2.4, 0.25, 2.1, 1.0), 9.0)
-	draw_arc(Vector2.ZERO, 72.0, -_phase * 1.4, -_phase * 1.4 + PI * 1.45, 32, Color(0.3, 1.6, 2.5, 1.0), 8.0)
-	draw_circle(Vector2.ZERO, 29.0 + sin(_phase * 6.0) * 5.0, Color(2.6, 0.8, 2.4, 1.0))
+	draw_circle(Vector2.ZERO, 115.0 * beat, Color(1.5, 0.12, 1.8, 0.16), true, -1.0, true)
+	draw_circle(Vector2.ZERO, 78.0, Color(0.16, 0.05, 0.34, 0.92), true, -1.0, true)
+	_ring(100.0, _phase, PI * 1.55, Color(1.9, 0.40, 1.45), 9.0)
+	_ring(72.0, -_phase * 1.4, PI * 1.45, Color(0.35, 1.2, 1.9), 8.0)
+	draw_circle(Vector2.ZERO, 44.0, Color(1.3, 0.4, 1.3, 0.22), true, -1.0, true)
+	draw_circle(Vector2.ZERO, 29.0 + sin(_phase * 6.0) * 5.0, Color(1.5, 0.75, 1.5), true, -1.0, true)
 	# compact health gauge directly above the boss
-	draw_rect(Rect2(-100, -148, 200, 12), Color(0.05, 0.02, 0.10, 0.9))
-	draw_rect(Rect2(-98, -146, 196 * maxf(_health, 0.0) / max_health, 8), Color(2.2, 0.25, 1.9, 1.0))
+	_bar(200.0, 16.0, Color(0.10, 0.06, 0.26, 0.85))
+	_bar(maxf(192.0 * maxf(_health, 0.0) / max_health, 8.0), 8.0, Color(1.6, 0.40, 1.25))
+
+## An open neon ring with rounded ends.
+func _ring(radius: float, from: float, sweep: float, color: Color, width: float) -> void:
+	draw_arc(Vector2.ZERO, radius, from, from + sweep, 48, color, width, true)
+	for a: float in [from, from + sweep]:
+		draw_circle(Vector2.from_angle(a) * radius, width * 0.5, color, true, -1.0, true)
+
+## A round-ended bar that fills from the left of the gauge.
+func _bar(width: float, height: float, color: Color) -> void:
+	var left := Vector2(-96.0 if height < 16.0 else -100.0, -144.0) + Vector2(height * 0.5, 0.0)
+	var right := left + Vector2(width - height, 0.0)
+	draw_line(left, right, color, height, true)
+	draw_circle(left, height * 0.5, color, true, -1.0, true)
+	draw_circle(right, height * 0.5, color, true, -1.0, true)

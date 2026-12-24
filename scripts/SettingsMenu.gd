@@ -1,7 +1,11 @@
 extends Node2D
-## Settings page. Runs the game as a live (dimmed) background so post-processing
+## Settings page. Runs the game as a live, softened background so post-processing
 ## changes are visible in real time while you dial in a sweet spot. Audio,
 ## haptics, the full post-FX stack, and a god-mode toggle — all persisted.
+
+## Room inside the scrolling columns for the cards' shadows.
+const EDGE := 24
+const SWITCH := Vector2(136, 76)
 
 var _demo: Node
 var _preview: AudioStreamPlayer
@@ -11,6 +15,7 @@ var _audio: VBoxContainer
 var _fx: VBoxContainer
 var _play: VBoxContainer
 var _back: Button
+var _heading: Label
 
 func _ready() -> void:
 	# live background demo so FX sliders show their effect immediately
@@ -23,11 +28,10 @@ func _ready() -> void:
 	layer.layer = 5
 	add_child(layer)
 
-	# dim scrim so the panel is readable over the game
+	# Dimmed only a little: the panels are frosted, so the text stays readable.
 	var scrim := ColorRect.new()
-	scrim.color = Color(0.02, 0.02, 0.05, 0.55)
-	scrim.anchor_right = 1.0
-	scrim.anchor_bottom = 1.0
+	scrim.color = Look.SCRIM
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(scrim)
 
@@ -36,11 +40,9 @@ func _ready() -> void:
 	_audio = _group()
 	_fx = _group()
 	_play = _group()
-	var vbox := _audio
-
-	_title(vbox, "SETTINGS", 84)
-
-	_title(vbox, "AUDIO", 40)
+	_heading = Look.label("Settings", Look.TITLE, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
+	layer.add_child(_heading)
+	var vbox := _rows(_audio, "Sound and touch")
 	_slider(vbox, "Music", Settings.music_volume, 0.0, 1.0, 0.01, func(v):
 		Settings.music_volume = v
 		if _preview: _preview.volume_db = Settings.music_db())
@@ -49,8 +51,7 @@ func _ready() -> void:
 		Settings.haptics = on
 		Settings.buzz(20))
 
-	vbox = _fx
-	_title(vbox, "POST-PROCESSING", 40)
+	vbox = _rows(_fx, "Picture")
 	_slider(vbox, "Glow", Settings.fx_glow, 0.0, 3.0, 0.05, func(v):
 		Settings.fx_glow = v
 		_reapply())
@@ -75,17 +76,16 @@ func _ready() -> void:
 	_slider(vbox, "Brightness", Settings.fx_brightness, -0.25, 0.25, 0.01, func(v):
 		Settings.fx_brightness = v
 		_reapply())
-	_slider(vbox, "Lens / Barrel", Settings.fx_lens_distortion, -0.35, 0.35, 0.01, func(v):
+	_slider(vbox, "Lens bend", Settings.fx_lens_distortion, -0.35, 0.35, 0.01, func(v):
 		Settings.fx_lens_distortion = v
 		_reapply())
 
-	vbox = _play
-	_title(vbox, "PLAYER FEEL", 40)
-	_slider(vbox, "Grid Distortion", Settings.player_distortion, 4.0, 35.0, 0.5, func(v):
+	vbox = _rows(_play, "Player feel")
+	_slider(vbox, "Grid distortion", Settings.player_distortion, 4.0, 35.0, 0.5, func(v):
 		Settings.player_distortion = v)
 
-	_title(vbox, "ENEMY TESTING", 40)
-	_toggle(vbox, "Basic / Green", Settings.enemy_basic_enabled, func(on):
+	vbox = _rows(_play, "Enemy testing")
+	_toggle(vbox, "Basic (green)", Settings.enemy_basic_enabled, func(on):
 		Settings.enemy_basic_enabled = on)
 	_toggle(vbox, "Wave", Settings.enemy_wave_enabled, func(on):
 		Settings.enemy_wave_enabled = on)
@@ -94,15 +94,15 @@ func _ready() -> void:
 	_toggle(vbox, "Boss: Prism Warden", Settings.enemy_boss_enabled, func(on):
 		Settings.enemy_boss_enabled = on)
 
-	_title(vbox, "DEBUG", 40)
-	_toggle(vbox, "God Mode", Settings.god_mode, func(on): Settings.god_mode = on)
+	vbox = _rows(_play, "Debug")
+	_toggle(vbox, "God mode", Settings.god_mode, func(on): Settings.god_mode = on)
 
-	var back := Button.new()
-	back.text = "BACK"
-	back.add_theme_font_size_override("font_size", 52)
-	back.pressed.connect(_on_back)
-	layer.add_child(back)
-	_back = back
+	_back = Look.pill("Back", "home", _on_back, true)
+	# On its own layer, so it frosts the cards that scroll beneath it.
+	var front := CanvasLayer.new()
+	front.layer = 6
+	add_child(front)
+	front.add_child(_back)
 	_layout()
 	ScreenLayout.changed.connect(_layout)
 
@@ -115,10 +115,16 @@ func _ready() -> void:
 func _column(layer: CanvasLayer) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, EDGE if side != "bottom" else 220)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 34)
-	scroll.add_child(col)
+	margin.add_child(col)
+	scroll.add_child(margin)
 	layer.add_child(scroll)
 	return scroll
 
@@ -127,50 +133,68 @@ func _group() -> VBoxContainer:
 	g.add_theme_constant_override("separation", 34)
 	return g
 
+## A frosted card with a small heading, added to a group; rows go in the result.
+func _rows(group: VBoxContainer, heading: String) -> VBoxContainer:
+	var card := MarginContainer.new()
+	for side in ["left", "right"]:
+		card.add_theme_constant_override("margin_" + side, 44)
+	card.add_theme_constant_override("margin_top", 34)
+	card.add_theme_constant_override("margin_bottom", 38)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 14)
+	card.add_child(rows)
+	var glass := Glass.frost(Look.CARD)
+	card.add_child(glass)
+	# The container would squeeze the glass inside the margins with the rows.
+	card.sort_children.connect(func(): ScreenLayout.place(glass, Rect2(Vector2.ZERO, card.size).grow(Glass.PAD)))
+	rows.add_child(Look.label(heading, 42, Look.BLUE.lightened(0.45), 700, HORIZONTAL_ALIGNMENT_LEFT))
+	group.add_child(card)
+	return rows
+
 ## One scrolling column on an upright screen, two side by side when sideways
-## (one each side of the iPhone Duo's crease). BACK stays in reach below them.
+## (one each side of the iPhone Duo's crease). Back stays in reach below them.
 func _layout() -> void:
-	const BACK := 110.0
+	const BACK := 124.0
+	const HEAD := 130.0
 	var sideways: bool = ScreenLayout.view.x > ScreenLayout.view.y
 	_scroll_b.visible = sideways
-	var a := _scroll_a.get_child(0)
-	var b := _scroll_b.get_child(0)
+	var a := _scroll_a.get_child(0).get_child(0)
+	var b := _scroll_b.get_child(0).get_child(0)
 	for g: Control in [_audio, _fx, _play]:
 		if g.get_parent():
 			g.get_parent().remove_child(g)
 	a.add_child(_audio)
 	(b if sideways else a).add_child(_fx)
 	a.add_child(_play)
+	var left: Rect2
+	var right: Rect2
 	if sideways:
-		var right: Rect2 = ScreenLayout.actions.grow_individual(-30, -40, -30, -20)
-		ScreenLayout.place(_scroll_a, ScreenLayout.info.grow_individual(-50, -40, -30, -20))
-		ScreenLayout.place(_scroll_b, right.grow_individual(0, 0, 0, -BACK - 20.0))
-		ScreenLayout.place(_back, Rect2(right.position.x, right.end.y - BACK, right.size.x, BACK))
-		return
-	var r: Rect2 = ScreenLayout.safe.grow_individual(0, -40, 0, -20)
-	var w := minf(r.size.x - 100.0, 1200.0)
-	var x := r.get_center().x - w * 0.5
-	ScreenLayout.place(_scroll_a, Rect2(x, r.position.y, w, r.size.y - BACK - 20.0))
-	ScreenLayout.place(_back, Rect2(x, r.end.y - BACK, w, BACK))
+		left = ScreenLayout.info.grow_individual(-34, -24, -10, -10)
+		right = ScreenLayout.actions.grow_individual(-10, -24, -34, -20)
+	else:
+		var r: Rect2 = ScreenLayout.safe.grow_individual(0, -24, 0, -20)
+		var w := minf(r.size.x - 68.0, 1200.0)
+		left = Rect2(r.get_center().x - w * 0.5, r.position.y, w, r.size.y)
+		right = Rect2(left.position.x, r.position.y, w, r.size.y)
+	ScreenLayout.place(_heading, Rect2(left.position + Vector2(44, 0), Vector2(left.size.x - 44.0, HEAD)))
+	# The cards run on under Back to the edge of the glass, with room at the end
+	# to scroll the last one clear.
+	var below: float = ScreenLayout.view.y - left.end.y
+	ScreenLayout.place(_scroll_a, left.grow_individual(EDGE, -HEAD, EDGE, below))
+	ScreenLayout.place(_scroll_b, right.grow_individual(EDGE, 0, EDGE, ScreenLayout.view.y - right.end.y))
+	var bw := minf(right.size.x, 640.0)
+	ScreenLayout.place(_back, Rect2(right.get_center().x - bw * 0.5, right.end.y - BACK, bw, BACK))
 
 ## Re-push post-FX into the live demo so slider changes show immediately.
 func _reapply() -> void:
 	if _demo and _demo.has_method("_apply_post_fx"):
 		_demo._apply_post_fx()
 
-func _title(parent: Node, text: String, size: int) -> void:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	parent.add_child(l)
-
 func _slider(parent: Node, name: String, value: float, lo: float, hi: float, step: float, on_change: Callable) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
-	var lbl := Label.new()
-	lbl.text = name
-	lbl.custom_minimum_size = Vector2(320, 0)
-	lbl.add_theme_font_size_override("font_size", 40)
+	var lbl := Look.label(name, 40, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl.custom_minimum_size = Vector2(300, 0)
 	row.add_child(lbl)
 	var s := HSlider.new()
 	s.min_value = lo
@@ -179,12 +203,14 @@ func _slider(parent: Node, name: String, value: float, lo: float, hi: float, ste
 	s.value = value
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.custom_minimum_size = Vector2(0, 60)
-	var val := Label.new()
-	val.custom_minimum_size = Vector2(130, 0)
-	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	val.add_theme_font_size_override("font_size", 34)
-	val.text = "%.2f" % value
+	s.custom_minimum_size = Vector2(0, 92)
+	s.add_theme_stylebox_override("slider", _track(Color(1, 1, 1, 0.18)))
+	s.add_theme_stylebox_override("grabber_area", _track(Look.PINK))
+	s.add_theme_stylebox_override("grabber_area_highlight", _track(Look.PINK))
+	for state in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		s.add_theme_icon_override(state, _knob())
+	var val := Look.label("%.2f" % value, 34, Look.SOFT, 700, HORIZONTAL_ALIGNMENT_RIGHT)
+	val.custom_minimum_size = Vector2(106, 0)
 	s.value_changed.connect(func(v):
 		val.text = "%.2f" % v
 		on_change.call(v))
@@ -195,30 +221,47 @@ func _slider(parent: Node, name: String, value: float, lo: float, hi: float, ste
 func _toggle(parent: Node, name: String, value: bool, on_change: Callable) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
-	var lbl := Label.new()
-	lbl.text = name
+	var lbl := Look.label(name, 40, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl.add_theme_font_size_override("font_size", 40)
 	row.add_child(lbl)
-	var chk := CheckButton.new()
-	chk.custom_minimum_size = Vector2(160, 88)
-	chk.add_theme_icon_override("checked", _toggle_icon(true))
-	chk.add_theme_icon_override("unchecked", _toggle_icon(false))
+	var chk := Button.new()
+	for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		chk.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	chk.toggle_mode = true
+	chk.custom_minimum_size = Vector2(SWITCH.x, 92)
 	chk.button_pressed = value
-	chk.toggled.connect(func(on): on_change.call(on))
+	# Drawn flat: it already sits on glass.
+	chk.draw.connect(_draw_switch.bind(chk))
+	chk.toggled.connect(func(on):
+		chk.queue_redraw()
+		on_change.call(on))
 	row.add_child(chk)
 	parent.add_child(row)
 
-func _toggle_icon(on: bool) -> ImageTexture:
-	var img := Image.create(130, 72, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.10, 0.14, 0.24, 1.0) if not on else Color(0.18, 0.75, 0.55, 1.0))
-	var knob_x := 95 if on else 35
-	for y in 72:
-		for x in 130:
-			var d := Vector2(x, y).distance_to(Vector2(knob_x, 36))
-			if d < 27:
-				img.set_pixel(x, y, Color(0.92, 0.98, 1.0, 1.0))
-	return ImageTexture.create_from_image(img)
+func _draw_switch(b: Button) -> void:
+	var on := b.button_pressed
+	var body := _track(Look.PINK if on else Color(1, 1, 1, 0.18))
+	var r := Rect2((b.size - SWITCH) * 0.5, SWITCH)
+	body.draw(b.get_canvas_item(), r)
+	var x := r.end.x - r.size.y * 0.5 if on else r.position.x + r.size.y * 0.5
+	b.draw_circle(Vector2(x, r.get_center().y), 29.0, Look.INK, true, -1.0, true)
+
+func _track(color: Color) -> StyleBoxFlat:
+	var t := StyleBoxFlat.new()
+	t.bg_color = color
+	t.set_corner_radius_all(40)
+	t.corner_detail = 12
+	t.content_margin_top = 7
+	t.content_margin_bottom = 7
+	return t
+
+static var _knob_art: ImageTexture
+static func _knob() -> Texture2D:
+	if _knob_art == null:
+		var img := Look.dot().get_image()
+		img.resize(48, 48, Image.INTERPOLATE_LANCZOS)
+		_knob_art = ImageTexture.create_from_image(img)
+	return _knob_art
 
 func _on_back() -> void:
 	Settings.save_settings()

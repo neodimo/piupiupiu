@@ -28,7 +28,7 @@ func _ready() -> void:
 	add_to_group("enemies")
 	var sprite := $Sprite as AnimatedSprite2D
 	# Own art: cyan ring / pink-core "smart" enemy (static).
-	sprite.sprite_frames = SheetAnim.build_from_textures([load("res://art/enemy_smart.png")])
+	Look.sprite(sprite, "smart", 0.60)
 	sprite.play("default")
 
 func _physics_process(delta: float) -> void:

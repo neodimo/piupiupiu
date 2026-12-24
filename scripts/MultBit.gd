@@ -4,7 +4,7 @@ class_name MultBit
 ## with a random outward velocity; drifts and slows; once the player comes
 ## within pickup range it homes toward them and accelerates. Collecting one
 ## bumps the run multiplier. Uncollected bits fade out after a few seconds.
-## Drawn as a small glowing diamond (HDR-boosted so it blooms).
+## Drawn as a small glowing bead (HDR-boosted so it blooms).
 
 @export var homing_speed_min: float = 620.0
 @export var homing_speed_max: float = 820.0
@@ -18,7 +18,7 @@ var _vel: Vector2
 var _actual_speed: float = 0.0
 var _rand_speed: float
 var _age: float = 0.0
-var _color := Color(1.8, 1.4, 3.2)        # neon violet, HDR
+var _color := Color(1.5, 0.9, 2.4)        # neon violet, HDR
 
 func launch(initial_vel: Vector2) -> void:
 	_vel = initial_vel
@@ -86,13 +86,5 @@ func _fade_and_free() -> void:
 	t.tween_callback(queue_free)
 
 func _draw() -> void:
-	# glowing diamond with a brighter core
-	var s := 11.0
-	var pts := PackedVector2Array([
-		Vector2(0, -s), Vector2(s, 0), Vector2(0, s), Vector2(-s, 0)
-	])
-	draw_colored_polygon(pts, _color)
-	var core := PackedVector2Array([
-		Vector2(0, -s * 0.5), Vector2(s * 0.5, 0), Vector2(0, s * 0.5), Vector2(-s * 0.5, 0)
-	])
-	draw_colored_polygon(core, Color(2.6, 2.4, 3.6))
+	draw_circle(Vector2.ZERO, 9.0, _color, true, -1.0, true)
+	draw_circle(Vector2(-2.5, -2.5), 3.5, Color(2.2, 2.0, 2.8), true, -1.0, true)
