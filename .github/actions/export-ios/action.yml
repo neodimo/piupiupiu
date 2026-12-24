@@ -33,7 +33,7 @@ runs:
         set -e
         cd "$RUNNER_TEMP"
         BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
-        curl -fL -o godot.zip "$BASE/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+        curl -fL -o godot.zip "$BASE/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
         unzip -q godot.zip
         sudo mv Godot.app /Applications/Godot.app
         echo "/Applications/Godot.app/Contents/MacOS" >> "$GITHUB_PATH"
