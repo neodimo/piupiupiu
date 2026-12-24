@@ -6,43 +6,21 @@ on:
   workflow_dispatch:
 
 env:
-  GODOT_VERSION: "4.7.1"
+  GODOT_VERSION: "4.8"
+  XCODE_VERSION: "27.1"
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select latest Xcode
-        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-
-      - name: Install Godot + iOS export templates
-        run: |
-          set -e
-          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
-          curl -L -o godot.zip "$BASE/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
-          unzip -q godot.zip
-          sudo mv Godot.app /Applications/Godot.app
-          echo "/Applications/Godot.app/Contents/MacOS" >> "$GITHUB_PATH"
-          curl -L -o templates.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-          unzip -q templates.tpz
-          TDIR="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
-          mkdir -p "$TDIR"
-          mv templates/* "$TDIR/"
-
-      - name: Export Godot iOS Xcode project
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set -e
-          # Godot requires the team id in the preset even for project-only export.
-          sed -i '' "s|application/app_store_team_id=\"\"|application/app_store_team_id=\"${APPLE_TEAM_ID}\"|" export_presets.cfg
+      - name: Export iOS project
+        uses: ./.github/actions/export-ios
+        with:
+          team-id: ${{ secrets.APPLE_TEAM_ID }}
           # Unique, monotonically-increasing build number so TestFlight never sees a duplicate.
-          sed -i '' "s|application/version=\"1\"|application/version=\"${GITHUB_RUN_NUMBER}\"|" export_presets.cfg
-          mkdir -p build/ios
-          Godot --headless --path . --import
-          Godot --headless --path . --export-release "iOS" build/ios/piupiupiu.xcodeproj
+          build-number: ${{ github.run_number }}
 
       - name: Dump exported Info.plist (compatibility metadata)
         run: |

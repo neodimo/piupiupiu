@@ -1,28 +1,31 @@
 extends CanvasLayer
+class_name PauseMenu
 ## In-game pause surface. This layer keeps processing while SceneTree is paused.
 
 var _panel: Control
+var _pause_button: Button
+var _title: Label
+var _list: VBoxContainer
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 6
 	_build_ui()
-	_apply_safe_area.call_deferred()
-	get_tree().root.size_changed.connect(_apply_safe_area)
+	_layout()
+	ScreenLayout.changed.connect(_layout)
+	ScreenLayout.display_switched.connect(_on_display_switched)
+	# The title and settings screens run the game as a backdrop; it has nothing
+	# to pause there.
+	visible = not Main.demo_mode
 
 func _build_ui() -> void:
 	var pause_button := Button.new()
 	pause_button.text = "Ⅱ"
 	pause_button.tooltip_text = "Pause"
 	pause_button.add_theme_font_size_override("font_size", 52)
-	pause_button.anchor_left = 1.0
-	pause_button.anchor_right = 1.0
-	pause_button.offset_left = -150.0
-	pause_button.offset_right = -38.0
-	pause_button.offset_top = 34.0
-	pause_button.offset_bottom = 142.0
 	pause_button.pressed.connect(open_menu)
 	add_child(pause_button)
+	_pause_button = pause_button
 
 	_panel = Control.new()
 	_panel.visible = false
@@ -36,40 +39,47 @@ func _build_ui() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(shade)
 
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.offset_left = -260.0
-	box.offset_top = -360.0
-	box.offset_right = 260.0
-	box.offset_bottom = 360.0
-	box.add_theme_constant_override("separation", 28)
-	_panel.add_child(box)
+	_title = Label.new()
+	_title.text = "PAUSED"
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title.add_theme_font_size_override("font_size", 76)
+	_panel.add_child(_title)
 
-	var title := Label.new()
-	title.text = "PAUSED"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 76)
-	box.add_child(title)
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 28)
+	_panel.add_child(_list)
+	_button(_list, "RESUME", close_menu)
+	_button(_list, "RESTART", _restart)
+	_button(_list, "SETTINGS", _settings)
+	_button(_list, "EXIT TO TITLE", _exit_to_title)
 
-	_button(box, "RESUME", close_menu)
-	_button(box, "RESTART", _restart)
-	_button(box, "SETTINGS", _settings)
-	_button(box, "EXIT TO TITLE", _exit_to_title)
+## Top corner of the safe area, clear of the Dynamic Island and the status column.
+static func button_rect() -> Rect2:
+	var view: Vector2 = ScreenLayout.view
+	var safe: Rect2 = ScreenLayout.safe
+	var top := maxf(34.0, safe.position.y + 18.0)
+	var right := view.x - maxf(38.0, view.x - safe.end.x + 18.0)
+	return Rect2(right - 112.0, top, 112.0, 108.0)
 
-func _apply_safe_area() -> void:
-	if OS.get_name() != "iOS" and OS.get_name() != "Android":
+func _layout() -> void:
+	const TITLE := 110.0
+	const GAP := 28.0
+	const BUTTONS := 112.0 * 4.0 + GAP * 3.0
+	ScreenLayout.place(_pause_button, button_rect())
+	if ScreenLayout.split:
+		ScreenLayout.place(_title, ScreenLayout.centered(ScreenLayout.info, Vector2(520, TITLE)))
+		ScreenLayout.place(_list, ScreenLayout.centered(ScreenLayout.actions, Vector2(520, BUTTONS)))
 		return
-	var safe := DisplayServer.get_display_safe_area()
-	var win := DisplayServer.window_get_size()
-	if safe.size.x <= 0.0 or safe.size.y <= 0.0 or win.y <= 0.0:
-		return
-	var visible := get_viewport().get_visible_rect().size
-	var sx := visible.x / float(win.x)
-	var sy := visible.y / float(win.y)
-	# Keep the pause affordance outside the Dynamic Island/notch and right edge.
-	var button := get_child(0) as Control
-	button.offset_top = maxf(34.0, safe.position.y * sy + 18.0)
-	button.offset_right = -maxf(38.0, (win.x - (safe.position.x + safe.size.x)) * sx + 18.0)
+	var all: Rect2 = ScreenLayout.centered(ScreenLayout.safe, Vector2(520, TITLE + GAP + BUTTONS))
+	ScreenLayout.place(_title, Rect2(all.position, Vector2(all.size.x, TITLE)))
+	ScreenLayout.place(_list, Rect2(all.position + Vector2(0, TITLE + GAP), Vector2(all.size.x, BUTTONS)))
+
+## Opening or closing an iPhone Duo takes both hands off the controls, so a live
+## run waits on the pause menu instead of carrying on without the player.
+func _on_display_switched() -> void:
+	if GameSession.is_running and not Main.demo_mode and not get_tree().paused:
+		open_menu()
 
 func _button(parent: VBoxContainer, caption: String, action: Callable) -> void:
 	var b := Button.new()

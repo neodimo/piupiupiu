@@ -19,6 +19,7 @@ static var instance: Player
 var _joy_origin: Vector2       # where the touch/press began (viewport space)
 var _joy_vec: Vector2          # current stick vector, magnitude 0..1
 var _dragging: bool = false
+var _touch: int = -1           # finger that holds the stick
 var _fire_cooldown: float = 0.0
 var _alive: bool = true
 var _shot_count: int = 1
@@ -43,6 +44,8 @@ func _ready() -> void:
 	_trail.z_index = -2
 	add_child(_trail)
 	_trail.track(global_position, 0.0)
+	# The finger's old position means nothing once the screen changes shape.
+	ScreenLayout.changed.connect(_end_stick)
 
 func apply_upgrade(kind: String) -> void:
 	match kind:
@@ -64,14 +67,21 @@ func apply_upgrade(kind: String) -> void:
 ## Floating virtual joystick: wherever a touch begins becomes the stick centre;
 ## the offset of the finger from that centre (clamped to joystick_radius) drives
 ## movement direction + speed. Lifting the finger stops the ship.
+##
+## An opened iPhone Duo is held in two hands, so either thumb may steer: the
+## newest touch takes the stick, and a thumb resting elsewhere cannot disturb it.
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return   # the touch itself is handled below
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			_touch = event.index
 			_begin_stick(event.position)
-		else:
+		elif event.index == _touch:
 			_end_stick()
 	elif event is InputEventScreenDrag:
-		_update_stick(event.position)
+		if event.index == _touch:
+			_update_stick(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_begin_stick(event.position)
@@ -95,6 +105,7 @@ func _update_stick(pos: Vector2) -> void:
 
 func _end_stick() -> void:
 	_dragging = false
+	_touch = -1
 	_joy_vec = Vector2.ZERO
 
 func _physics_process(delta: float) -> void:
@@ -153,7 +164,7 @@ func fire_period_current() -> float:
 	return _cur_fire_period
 
 ## One volley from `origin`, aimed at the enemy nearest that origin. Shared by
-## the ship and the Duo-mode Echo twin (which fires without drones).
+## the ship and the Echo twin (which fires without drones).
 func fire_volley(origin: Vector2, damage_scale: float = 1.0, with_drones: bool = false) -> void:
 	if projectile_scene == null:
 		return

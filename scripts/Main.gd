@@ -13,10 +13,11 @@ var _exp_bar: ProgressBar
 var _levelup_label: Label
 var _level_label: Label
 var _fps_label: Label
+var _version_label: Label
 var _bgm: AudioStreamPlayer
 var _upgrade_menu: UpgradeMenu
 var _fps_sample_time := 0.0
-var _duo: DuoLayer
+var _echo: EchoTwin
 
 func _ready() -> void:
 	instance = self
@@ -32,8 +33,13 @@ func _ready() -> void:
 	_levelup_label = $HUD/LevelUp
 	_level_label = $HUD/Level
 	_fps_label = $HUD/FPS
-	_duo = DuoLayer.new()
-	add_child(_duo)
+	_version_label = $HUD/Version
+	_version_label.text = "v%s" % ProjectSettings.get_setting("application/config/version")
+	_echo = EchoTwin.new()
+	add_child(_echo)
+	var apron := ArenaApron.new()
+	apron.z_index = -1
+	add_child(apron)
 	_upgrade_menu = UpgradeMenu.new()
 	add_child(_upgrade_menu)
 	_upgrade_menu.chosen.connect(_on_upgrade_chosen)
@@ -43,10 +49,8 @@ func _ready() -> void:
 		$HUD.visible = false
 	else:
 		_start_music()
-		_apply_safe_area.call_deferred()
-		# Folding/unfolding an iPhone Duo resizes the window and moves the
-		# cutouts, so the insets must follow.
-		get_tree().root.size_changed.connect(_apply_safe_area)
+	_layout_hud()
+	ScreenLayout.changed.connect(_layout_hud)
 	if OS.has_environment("PIU_CAPTURE"):
 		_capture_after(float(OS.get_environment("PIU_CAPTURE")))
 
@@ -58,38 +62,19 @@ func _process(delta: float) -> void:
 		if _fps_label:
 			_fps_label.text = "FPS  %d" % Engine.get_frames_per_second()
 
-## Inset the HUD out of the iPhone Dynamic Island / notch (top) and the home
-## indicator (bottom), using the OS-reported safe area mapped into viewport space.
-## On devices with no cutout the insets are zero and nothing moves.
-func _apply_safe_area() -> void:
-	# Safe-area cutouts (Dynamic Island / notch / home indicator) only exist on
-	# mobile; on desktop/headless the reported area is unrelated to the window,
-	# so skip and let the HUD sit at the true screen edges.
-	if OS.get_name() != "iOS" and OS.get_name() != "Android":
-		return
-	var win := DisplayServer.window_get_size()
-	var safe := DisplayServer.get_display_safe_area()
-	if win.x <= 0 or win.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
-		return
-	var vis := get_viewport().get_visible_rect().size
-	var sy := vis.y / float(win.y)
-	var sx := vis.x / float(win.x)
-	var cap_y := win.y * 0.2
-	var cap_x := win.x * 0.2
-	var top := clampf(safe.position.y, 0.0, cap_y) * sy
-	var bottom := clampf(win.y - (safe.position.y + safe.size.y), 0.0, cap_y) * sy
-	var left := clampf(safe.position.x, 0.0, cap_x) * sx
-	if _score_label:
-		_score_label.offset_left = 40.0 + left
-		_score_label.offset_top = 30.0 + top
-	if _exp_bar:
-		_exp_bar.offset_top = -24.0 - bottom
-		_exp_bar.offset_bottom = -bottom
-	if _duo:
-		_duo.set_bottom_inset(bottom)
-	if _fps_label:
-		_fps_label.offset_top = -76.0 - bottom
-		_fps_label.offset_bottom = -28.0 - bottom
+## Lay the HUD out inside the safe area; results and announcements go in the
+## info half so they never sit on the iPhone Duo's crease.
+func _layout_hud() -> void:
+	var safe: Rect2 = ScreenLayout.safe
+	var info: Rect2 = ScreenLayout.info
+	_score_label.position = safe.position + Vector2(40.0, 30.0)
+	# Left of the pause button, on the same row.
+	ScreenLayout.place(_level_label, Rect2(PauseMenu.button_rect().position.x - 240.0, safe.position.y + 40.0, 220.0, 60.0))
+	ScreenLayout.place(_exp_bar, Rect2(safe.position.x, safe.end.y - 24.0, safe.size.x, 24.0))
+	ScreenLayout.place(_fps_label, Rect2(safe.position.x + 28.0, safe.end.y - 76.0, 192.0, 48.0))
+	ScreenLayout.place(_version_label, Rect2(safe.end.x - 220.0, safe.end.y - 72.0, 190.0, 44.0))
+	ScreenLayout.place(_levelup_label, Rect2(info.position.x, info.position.y + info.size.y * 0.18, info.size.x, 90.0))
+	ScreenLayout.place(_gameover_label, Rect2(info.position.x, info.get_center().y - 190.0, info.size.x, 380.0))
 
 ## Push the dialable post-processing settings into the live environment + shader.
 func _apply_post_fx() -> void:
@@ -143,6 +128,9 @@ func _on_leveled_up(lv: int) -> void:
 		_upgrade_menu.present(lv)
 
 func _on_upgrade_chosen(kind: String) -> void:
+	if kind == "echo":
+		_echo.upgrade()
+		return
 	var player := get_node_or_null("Player") as Player
 	if player:
 		player.apply_upgrade(kind)

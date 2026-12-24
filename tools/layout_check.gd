@@ -1,0 +1,205 @@
+extends SceneTree
+## Layout check for every screen of the game on every simulated phone screen.
+##
+##   godot --headless --path . -s tools/layout_check.gd
+##
+## Fails if a button or a line of text leaves the safe area, crosses the iPhone
+## Duo's crease or overlaps another, if the view shows past the arena anywhere
+## but under the camera column or home indicator, or if changing displays during
+## a run loses anything. Set PIU_SHOTS=<folder> (and run without --headless) to
+## save a picture of each screen at the phone's real pixel size, and
+## PIU_ONLY=<screen name> to check one phone screen.
+
+var _layout: Node
+var _failures := 0
+var _checked := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	_layout = root.get_node("ScreenLayout")
+	var only := OS.get_environment("PIU_ONLY")
+	for screen: String in _layout.SIM_SCREENS:
+		if only != "" and only != screen:
+			continue
+		_layout.simulate(screen, 3.0)
+		await _frames(3)
+		await _check_screen(screen)
+	if only == "":
+		await _check_live_switch()
+	print("%d placements checked, %d problems" % [_checked, _failures])
+	quit(1 if _failures > 0 else 0)
+
+func _check_screen(screen: String) -> void:
+	await _open("TitleScreen")
+	await _inspect(screen, "title")
+	await _open("Settings")
+	await _inspect(screen, "settings")
+	var game := await _open_game()
+	await create_timer(1.2).timeout
+	_check_camera(screen, game)
+	await _inspect(screen, "play")
+	game.get_node("PauseMenu").open_menu()
+	await _inspect(screen, "pause")
+	game.get_node("PauseMenu").close_menu()
+	game._upgrade_menu.present(2)
+	await _inspect(screen, "upgrades")
+	game._upgrade_menu.visible = false
+	paused = false
+	root.get_node("GameSession").current_score = 123456
+	game._on_game_over()
+	await _inspect(screen, "game_over")
+
+func _open(scene: String) -> Node:
+	change_scene_to_file("res://scenes/%s.tscn" % scene)
+	await _frames(4)
+	return current_scene
+
+func _open_game() -> Node:
+	load("res://scripts/Main.gd").demo_mode = false
+	root.get_node("Settings").god_mode = true
+	return await _open("Main")
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func _fail(where: String, what: String) -> void:
+	_failures += 1
+	printerr("PROBLEM  %s: %s" % [where, what])
+
+func _inspect(screen: String, state: String) -> void:
+	await _frames(3)
+	var where := "%s/%s" % [screen, state]
+	var safe: Rect2 = _layout.safe.grow(1.0)
+	var crease := _crease_rect()
+	var found: Array[Dictionary] = []
+	# A full-screen menu covers what is under it, so look at the menu alone.
+	var top: Node = current_scene
+	if state == "pause":
+		top = current_scene.get_node("PauseMenu")._panel
+	elif state == "upgrades":
+		top = current_scene._upgrade_menu
+	for c: Control in _controls(top):
+		var r := _drawn_rect(c)
+		if r.size.x < 1.0:
+			continue
+		_checked += 1
+		var label := "%s '%s'" % [c.get_class(), c.get("text")]
+		if _in_scroll(c):
+			# Scrolled rows only have to fit sideways.
+			if r.position.x < safe.position.x or r.end.x > safe.end.x:
+				_fail(where, "%s is wider than the safe area %s" % [label, r])
+			if _layout.crease == _layout.Crease.VERTICAL and r.intersects(crease):
+				_fail(where, "%s crosses the crease" % label)
+			continue
+		if not safe.encloses(r):
+			_fail(where, "%s leaves the safe area: %s outside %s" % [label, r, safe])
+		if r.intersects(crease):
+			_fail(where, "%s crosses the crease" % label)
+		for other in found:
+			if r.intersects(other.rect) and not other.node.is_ancestor_of(c) and not c.is_ancestor_of(other.node):
+				_fail(where, "%s overlaps %s" % [label, other.label])
+		found.append({"rect": r, "label": label, "node": c})
+	await _shot(screen, state)
+
+## Text and buttons on show. World-space labels (score popups) are part of play.
+func _controls(n: Node, out: Array[Control] = []) -> Array[Control]:
+	for child in n.get_children():
+		if child is CanvasLayer and not child.visible:
+			continue
+		if child is CanvasItem and not child.is_visible_in_tree():
+			continue
+		if (child is Label or child is Button or child is Slider) and child.get_canvas_layer_node() != null and child.modulate.a > 0.01:
+			out.append(child)
+		_controls(child, out)
+	return out
+
+func _in_scroll(c: Node) -> bool:
+	while c:
+		if c is ScrollContainer:
+			return true
+		c = c.get_parent()
+	return false
+
+## Where the text itself is, since a label's box can be wider than its words.
+func _drawn_rect(c: Control) -> Rect2:
+	var r := c.get_global_rect()
+	if c is Label and c.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		var w := 0.0
+		var h := 0.0
+		for line in c.text.split("\n"):
+			var s: Vector2 = c.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size"))
+			w = maxf(w, s.x)
+			h += s.y
+		match c.horizontal_alignment:
+			HORIZONTAL_ALIGNMENT_CENTER: r.position.x += (r.size.x - w) * 0.5
+			HORIZONTAL_ALIGNMENT_RIGHT: r.position.x += r.size.x - w
+		r.size = Vector2(w, maxf(h, 1.0))
+	return r
+
+func _crease_rect() -> Rect2:
+	var v: Vector2 = _layout.view
+	match _layout.crease:
+		_layout.Crease.VERTICAL: return Rect2(v.x * 0.5 - 1.0, 0, 2.0, v.y)
+		_layout.Crease.HORIZONTAL: return Rect2(0, v.y * 0.5 - 1.0, v.x, 2.0)
+	return Rect2(-10, -10, 1, 1)
+
+## Drive the ship into each corner; the safe area must only ever show arena.
+func _check_camera(screen: String, game: Node) -> void:
+	var cam: Camera2D = game.get_node("Camera")
+	var player: Node2D = game.get_node("Player")
+	var half: Vector2 = cam.arena_half + Vector2(3, 3)
+	var world: Vector2 = _layout.view / cam.zoom.x
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2.ZERO]:
+		player.global_position = corner * Vector2(900, 1650)
+		cam.global_position = player.global_position * cam.follow_factor + cam._bias
+		cam.force_update_scroll()
+		var origin := cam.get_screen_center_position() - world * 0.5
+		var seen := Rect2(origin + _layout.safe.position / cam.zoom.x, _layout.safe.size / cam.zoom.x)
+		_checked += 1
+		if not Rect2(-half, half * 2.0).encloses(seen):
+			_fail(screen + "/camera", "shows past the arena at %s: %s" % [corner, seen])
+		if not seen.has_point(player.global_position):
+			_fail(screen + "/camera", "ship leaves the safe area at %s" % corner)
+	player.global_position = Vector2.ZERO
+
+## Open, turn and close the phone in the middle of a run.
+func _check_live_switch() -> void:
+	_layout.simulate("duo_outer_portrait", 3.0)
+	await _frames(3)
+	var game := await _open_game()
+	var session := root.get_node("GameSession")
+	await create_timer(4.0).timeout
+	session.add_points(50)
+	var pause: CanvasLayer = game.get_node("PauseMenu")
+	var player: Node2D = game.get_node("Player")
+	for step: Array in [["duo_inner_landscape", true], ["duo_inner_portrait", false], ["duo_outer_portrait", true], ["duo_outer_landscape", false]]:
+		var before := [session.current_score, session.level, player.global_position, get_nodes_in_group("enemies").size()]
+		player._begin_stick(Vector2(300, 300))
+		player._update_stick(Vector2(900, 300))
+		_layout.simulate(step[0], 3.0)
+		_layout._refresh()
+		var after := [session.current_score, session.level, player.global_position, get_nodes_in_group("enemies").size()]
+		_checked += 1
+		if before != after:
+			_fail("switch to " + step[0], "run changed from %s to %s" % [before, after])
+		if player._joy_vec != Vector2.ZERO:
+			_fail("switch to " + step[0], "ship still steered by the old touch")
+		if paused != step[1]:
+			_fail("switch to " + step[0], "paused is %s" % paused)
+		if game != current_scene:
+			_fail("switch to " + step[0], "the run was restarted")
+		await _frames(3)
+		pause.close_menu()
+		await _frames(3)
+	if Engine.time_scale != 1.0:
+		_fail("switch", "game speed changed")
+
+func _shot(screen: String, state: String) -> void:
+	var dir := OS.get_environment("PIU_SHOTS")
+	if dir == "" or DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s__%s.png" % [dir, screen, state])

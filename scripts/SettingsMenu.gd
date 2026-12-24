@@ -5,6 +5,12 @@ extends Node2D
 
 var _demo: Node
 var _preview: AudioStreamPlayer
+var _scroll_a: ScrollContainer
+var _scroll_b: ScrollContainer
+var _audio: VBoxContainer
+var _fx: VBoxContainer
+var _play: VBoxContainer
+var _back: Button
 
 func _ready() -> void:
 	# live background demo so FX sliders show their effect immediately
@@ -25,20 +31,12 @@ func _ready() -> void:
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(scrim)
 
-	var scroll := ScrollContainer.new()
-	scroll.anchor_right = 1.0
-	scroll.anchor_bottom = 1.0
-	scroll.offset_left = 50
-	scroll.offset_top = 60
-	scroll.offset_right = -50
-	scroll.offset_bottom = -50
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	layer.add_child(scroll)
-
-	var vbox := VBoxContainer.new()
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 34)
-	scroll.add_child(vbox)
+	_scroll_a = _column(layer)
+	_scroll_b = _column(layer)
+	_audio = _group()
+	_fx = _group()
+	_play = _group()
+	var vbox := _audio
 
 	_title(vbox, "SETTINGS", 84)
 
@@ -51,6 +49,7 @@ func _ready() -> void:
 		Settings.haptics = on
 		Settings.buzz(20))
 
+	vbox = _fx
 	_title(vbox, "POST-PROCESSING", 40)
 	_slider(vbox, "Glow", Settings.fx_glow, 0.0, 3.0, 0.05, func(v):
 		Settings.fx_glow = v
@@ -80,12 +79,10 @@ func _ready() -> void:
 		Settings.fx_lens_distortion = v
 		_reapply())
 
+	vbox = _play
 	_title(vbox, "PLAYER FEEL", 40)
 	_slider(vbox, "Grid Distortion", Settings.player_distortion, 4.0, 35.0, 0.5, func(v):
 		Settings.player_distortion = v)
-	_toggle(vbox, "Duo Mode (foldable)", Settings.duo_mode, func(on):
-		Settings.duo_mode = on
-		DuoDisplay.settings_changed())
 
 	_title(vbox, "ENEMY TESTING", 40)
 	_toggle(vbox, "Basic / Green", Settings.enemy_basic_enabled, func(on):
@@ -103,15 +100,58 @@ func _ready() -> void:
 	var back := Button.new()
 	back.text = "BACK"
 	back.add_theme_font_size_override("font_size", 52)
-	back.custom_minimum_size = Vector2(0, 110)
 	back.pressed.connect(_on_back)
-	vbox.add_child(back)
+	layer.add_child(back)
+	_back = back
+	_layout()
+	ScreenLayout.changed.connect(_layout)
 
 	_preview = AudioStreamPlayer.new()
 	_preview.stream = load("res://art/venus.wav")
 	_preview.volume_db = Settings.music_db()
 	add_child(_preview)
 	_preview.play()
+
+func _column(layer: CanvasLayer) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 34)
+	scroll.add_child(col)
+	layer.add_child(scroll)
+	return scroll
+
+func _group() -> VBoxContainer:
+	var g := VBoxContainer.new()
+	g.add_theme_constant_override("separation", 34)
+	return g
+
+## One scrolling column on an upright screen, two side by side when sideways
+## (one each side of the iPhone Duo's crease). BACK stays in reach below them.
+func _layout() -> void:
+	const BACK := 110.0
+	var sideways: bool = ScreenLayout.view.x > ScreenLayout.view.y
+	_scroll_b.visible = sideways
+	var a := _scroll_a.get_child(0)
+	var b := _scroll_b.get_child(0)
+	for g: Control in [_audio, _fx, _play]:
+		if g.get_parent():
+			g.get_parent().remove_child(g)
+	a.add_child(_audio)
+	(b if sideways else a).add_child(_fx)
+	a.add_child(_play)
+	if sideways:
+		var right: Rect2 = ScreenLayout.actions.grow_individual(-30, -40, -30, -20)
+		ScreenLayout.place(_scroll_a, ScreenLayout.info.grow_individual(-50, -40, -30, -20))
+		ScreenLayout.place(_scroll_b, right.grow_individual(0, 0, 0, -BACK - 20.0))
+		ScreenLayout.place(_back, Rect2(right.position.x, right.end.y - BACK, right.size.x, BACK))
+		return
+	var r: Rect2 = ScreenLayout.safe.grow_individual(0, -40, 0, -20)
+	var w := minf(r.size.x - 100.0, 1200.0)
+	var x := r.get_center().x - w * 0.5
+	ScreenLayout.place(_scroll_a, Rect2(x, r.position.y, w, r.size.y - BACK - 20.0))
+	ScreenLayout.place(_back, Rect2(x, r.end.y - BACK, w, BACK))
 
 ## Re-push post-FX into the live demo so slider changes show immediately.
 func _reapply() -> void:
@@ -129,7 +169,7 @@ func _slider(parent: Node, name: String, value: float, lo: float, hi: float, ste
 	row.add_theme_constant_override("separation", 24)
 	var lbl := Label.new()
 	lbl.text = name
-	lbl.custom_minimum_size = Vector2(390, 0)
+	lbl.custom_minimum_size = Vector2(320, 0)
 	lbl.add_theme_font_size_override("font_size", 40)
 	row.add_child(lbl)
 	var s := HSlider.new()
@@ -157,7 +197,7 @@ func _toggle(parent: Node, name: String, value: bool, on_change: Callable) -> vo
 	row.add_theme_constant_override("separation", 24)
 	var lbl := Label.new()
 	lbl.text = name
-	lbl.custom_minimum_size = Vector2(580, 0)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.add_theme_font_size_override("font_size", 40)
 	row.add_child(lbl)
 	var chk := CheckButton.new()

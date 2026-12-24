@@ -26,9 +26,6 @@ var enemy_wave_enabled: bool = true
 var enemy_smart_enabled: bool = true
 var enemy_boss_enabled: bool = true
 
-## Foldable support: Echo twin, spine, fold-to-crush on big/unfolded screens.
-var duo_mode: bool = true
-
 var god_mode: bool = false      # player can't die — for testing mechanics
 
 func _ready() -> void:
@@ -59,7 +56,6 @@ func save_settings() -> void:
 	cfg.set_value("fx", "brightness", fx_brightness)
 	cfg.set_value("fx", "lens_distortion", fx_lens_distortion)
 	cfg.set_value("gameplay", "player_distortion", player_distortion)
-	cfg.set_value("gameplay", "duo_mode", duo_mode)
 	cfg.set_value("debug", "god_mode", god_mode)
 	cfg.set_value("enemies", "basic", enemy_basic_enabled)
 	cfg.set_value("enemies", "wave", enemy_wave_enabled)
@@ -84,7 +80,6 @@ func load_settings() -> void:
 	fx_brightness = cfg.get_value("fx", "brightness", fx_brightness)
 	fx_lens_distortion = cfg.get_value("fx", "lens_distortion", fx_lens_distortion)
 	player_distortion = cfg.get_value("gameplay", "player_distortion", player_distortion)
-	duo_mode = cfg.get_value("gameplay", "duo_mode", duo_mode)
 	god_mode = cfg.get_value("debug", "god_mode", god_mode)
 	enemy_basic_enabled = cfg.get_value("enemies", "basic", enemy_basic_enabled)
 	enemy_wave_enabled = cfg.get_value("enemies", "wave", enemy_wave_enabled)

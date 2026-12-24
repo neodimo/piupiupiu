@@ -7,13 +7,17 @@ signal chosen(kind: String)
 
 var _panel: ColorRect
 var _title: Label
+var _header: VBoxContainer
+var _list: VBoxContainer
 var _cards: Array[Button] = []
+const CARD_HEIGHT := 245.0
 const UPGRADES := [
 	{"kind":"drone", "name":"ORBIT DRONE", "detail":"A neon satellite joins your firing pattern", "art":"res://art/upgrade_drone.png"},
 	{"kind":"drone_swarm", "name":"DRONE SWARM", "detail":"Deploy two more orbiting attack drones", "art":"res://art/upgrade_drone.png"},
 	{"kind":"spread", "name":"TWIN LASER", "detail":"Add another forward laser to every volley", "art":"res://art/upgrade_laser.png"},
 	{"kind":"pierce", "name":"PHASE PIERCE", "detail":"Lasers punch through one additional enemy", "art":"res://art/upgrade_laser.png"},
 	{"kind":"overcharge", "name":"OVERCHARGE", "detail":"15% faster auto-fire", "art":"res://art/upgrade_overcharge.png"},
+	{"kind":"echo", "name":"ECHO TWIN", "detail":"A mirror ship fights on the far side of the arena", "art":"res://art/upgrade_drone.png"},
 	{"kind":"amplify", "name":"AMPLIFIER CORE", "detail":"Increase every laser's damage", "art":"res://art/upgrade_overcharge.png"},
 ]
 
@@ -24,24 +28,39 @@ func _ready() -> void:
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_panel)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-470, -510)
-	box.size = Vector2(940, 1020)
-	box.add_theme_constant_override("separation", 24)
-	_panel.add_child(box)
+	_header = VBoxContainer.new()
+	_header.add_theme_constant_override("separation", 24)
+	_panel.add_child(_header)
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_font_size_override("font_size", 72)
-	box.add_child(_title)
+	_header.add_child(_title)
 	var hint := Label.new()
 	hint.text = "CHOOSE ONE MUTATION"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 28)
-	box.add_child(hint)
+	_header.add_child(hint)
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 24)
+	_panel.add_child(_list)
 	for upgrade in _draw_choices():
-		_add_card(box, upgrade)
+		_add_card(_list, upgrade)
 	visible = false
+	_layout()
+	ScreenLayout.changed.connect(_layout)
+
+## Heading and cards share one column on an upright phone; otherwise the cards
+## take the half nearest the thumbs, clear of the iPhone Duo's crease.
+func _layout() -> void:
+	const HEADER := 160.0
+	const CARDS := CARD_HEIGHT * 3.0 + 24.0 * 2.0
+	if ScreenLayout.split:
+		ScreenLayout.place(_header, ScreenLayout.centered(ScreenLayout.info, Vector2(940, HEADER)))
+		ScreenLayout.place(_list, ScreenLayout.centered(ScreenLayout.actions, Vector2(940, CARDS)))
+		return
+	var all: Rect2 = ScreenLayout.centered(ScreenLayout.safe, Vector2(940, HEADER + 24.0 + CARDS))
+	ScreenLayout.place(_header, Rect2(all.position, Vector2(all.size.x, HEADER)))
+	ScreenLayout.place(_list, Rect2(all.position + Vector2(0, HEADER + 24.0), Vector2(all.size.x, CARDS)))
 
 func _draw_choices() -> Array:
 	var pool := UPGRADES.duplicate()
@@ -50,7 +69,7 @@ func _draw_choices() -> Array:
 
 func _add_card(box: VBoxContainer, upgrade: Dictionary) -> void:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(940, 245)
+	button.custom_minimum_size = Vector2(0, CARD_HEIGHT)
 	button.tooltip_text = upgrade["detail"]
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

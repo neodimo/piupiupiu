@@ -1,0 +1,65 @@
+name: Export iOS project
+description: Install Godot, export the Xcode project and make it fill the iPhone Duo.
+
+inputs:
+  team-id:
+    description: Apple team id. Godot refuses to export without one.
+    required: true
+  build-number:
+    description: CFBundleVersion for this build.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # iOS decides how much of the iPhone Duo an app may use from the SDK it was
+    # built with: before the iOS 27 SDK it is boxed at an older iPhone's size,
+    # and only the iOS 27.1 SDK gives it the whole display.
+    - name: Select Xcode ${{ env.XCODE_VERSION }}
+      shell: bash
+      run: |
+        set -e
+        sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+        SDK="$(xcrun --sdk iphoneos --show-sdk-version)"
+        echo "iOS SDK $SDK"
+        if [ "$(printf '27.1\n%s\n' "$SDK" | sort -V | head -1)" != "27.1" ]; then
+          echo "::error::iOS SDK $SDK is older than 27.1, so the app would not fill the iPhone Duo"
+          exit 1
+        fi
+
+    - name: Install Godot ${{ env.GODOT_VERSION }} + iOS export templates
+      shell: bash
+      run: |
+        set -e
+        cd "$RUNNER_TEMP"
+        BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+        curl -fL -o godot.zip "$BASE/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+        unzip -q godot.zip
+        sudo mv Godot.app /Applications/Godot.app
+        echo "/Applications/Godot.app/Contents/MacOS" >> "$GITHUB_PATH"
+        curl -fL -o templates.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+        unzip -q templates.tpz
+        TDIR="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+        mkdir -p "$TDIR"
+        mv templates/* "$TDIR/"
+
+    - name: Check the layout on every phone screen
+      shell: bash
+      run: |
+        set -e
+        Godot --headless --path . --import
+        Godot --headless --path . --audio-driver Dummy -s tools/layout_check.gd
+
+    - name: Export Godot iOS Xcode project
+      shell: bash
+      env:
+        APPLE_TEAM_ID: ${{ inputs.team-id }}
+        BUILD_NUMBER: ${{ inputs.build-number }}
+      run: |
+        set -e
+        # Godot requires the team id in the preset even for project-only export.
+        sed -i '' "s|application/app_store_team_id=\"\"|application/app_store_team_id=\"${APPLE_TEAM_ID}\"|" export_presets.cfg
+        sed -i '' "s|application/version=\"1\"|application/version=\"${BUILD_NUMBER}\"|" export_presets.cfg
+        mkdir -p build/ios
+        Godot --headless --path . --export-release "iOS" build/ios/piupiupiu.xcodeproj
+        python3 tools/patch_info_plist.py build/ios
