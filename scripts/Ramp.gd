@@ -18,13 +18,13 @@ class_name Ramp
 enum Piece { SWARM, PINCER, CORNERS, ROW, CROSS, COMB, PACK, HUNT, RING }
 
 ## How many enemies the build-up keeps on the field.
-@export var crowd: Array[Vector2] = [Vector2(0, 7), Vector2(20, 10), Vector2(45, 15), Vector2(90, 26), Vector2(150, 44), Vector2(240, 75)]
+@export var crowd: Array[Vector2] = [Vector2(0, 8), Vector2(20, 14), Vector2(45, 21), Vector2(90, 34), Vector2(150, 52), Vector2(240, 82)]
 @export var crowd_beyond: float = 22.0
 ## Most new enemies a second in the build-up, however fast they are shot.
-@export var trickle: Array[Vector2] = [Vector2(0, 3.5), Vector2(30, 4.5), Vector2(90, 9.0), Vector2(180, 18.0), Vector2(300, 32.0)]
+@export var trickle: Array[Vector2] = [Vector2(0, 5.0), Vector2(30, 8.0), Vector2(90, 13.0), Vector2(180, 21.0), Vector2(300, 34.0)]
 @export var trickle_beyond: float = 8.0
 ## Size of the set pieces: 1 is the first swarm of six.
-@export var size: Array[Vector2] = [Vector2(0, 1.0), Vector2(60, 1.35), Vector2(120, 2.0), Vector2(240, 3.8)]
+@export var size: Array[Vector2] = [Vector2(0, 1.15), Vector2(60, 1.6), Vector2(120, 2.3), Vector2(240, 4.0)]
 @export var size_beyond: float = 1.0
 ## Set pieces in one peak.
 @export var pieces: Array[Vector2] = [Vector2(0, 1), Vector2(55, 1), Vector2(70, 2), Vector2(130, 3), Vector2(210, 4)]
