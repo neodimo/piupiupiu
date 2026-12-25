@@ -54,11 +54,12 @@ class Spine extends Node2D:
 		if _amount <= 0.001:
 			return
 		var a := _amount * (0.55 + 0.25 * sin(_t * 3.0))
-		draw_line(Vector2(0, -1760), Vector2(0, 1760), Color(1.4, 0.3, 1.9, a * 0.14), 30.0)
-		draw_line(Vector2(0, -1760), Vector2(0, 1760), Color(1.5, 0.62, 1.8, a), 3.0, true)
+		var end := Arena.half.y + 10.0
+		draw_line(Vector2(0, -end), Vector2(0, end), Color(1.4, 0.3, 1.9, a * 0.14), 30.0)
+		draw_line(Vector2(0, -end), Vector2(0, end), Color(1.5, 0.62, 1.8, a), 3.0, true)
 		# sparks travelling along the seam
 		for i in 6:
-			var y := fposmod(_t * 520.0 + i * 586.0, 3520.0) - 1760.0
+			var y := fposmod(_t * 520.0 + i * end / 3.0, end * 2.0) - end
 			draw_circle(Vector2(0, y), 9.0, Color(2.6, 1.2, 2.8, _amount * 0.9), true, -1.0, true)
 
 ## Mirror-image ship across the spine. Fires its own volleys, absorbs one hit

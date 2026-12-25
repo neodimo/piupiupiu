@@ -150,11 +150,12 @@ func _crease_rect() -> Rect2:
 func _check_camera(screen: String, game: Node) -> void:
 	var cam: Camera2D = game.get_node("Camera")
 	var player: Node2D = game.get_node("Player")
-	var half: Vector2 = cam.arena_half + Vector2(3, 3)
+	var arena: Script = load("res://scripts/Arena.gd")
+	var half: Vector2 = arena.half + Vector2(cam.WALL + 3.0, cam.WALL + 3.0)
 	var world: Vector2 = _layout.view / cam.zoom.x
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2.ZERO]:
-		player.global_position = corner * Vector2(900, 1650)
-		cam.global_position = player.global_position * cam.follow_factor + cam._bias
+		player.global_position = corner * arena.inner()
+		cam.global_position = player.global_position * cam.follow + cam._bias
 		cam.force_update_scroll()
 		var origin := cam.get_screen_center_position() - world * 0.5
 		var seen := Rect2(origin + _layout.safe.position / cam.zoom.x, _layout.safe.size / cam.zoom.x)
@@ -189,6 +190,9 @@ func _check_live_switch() -> void:
 			_fail("switch to " + step[0], "ship still steered by the old touch")
 		if paused != step[1]:
 			_fail("switch to " + step[0], "paused is %s" % paused)
+		var was := player.global_position
+		_check_camera("switch to " + step[0], game)
+		player.global_position = was
 		if game != current_scene:
 			_fail("switch to " + step[0], "the run was restarted")
 		await _frames(3)

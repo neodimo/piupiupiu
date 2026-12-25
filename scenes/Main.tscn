@@ -43,8 +43,6 @@ environment = SubResource("env1")
 
 [node name="Camera" type="Camera2D" parent="."]
 script = ExtResource("11")
-arena_half = Vector2(950, 1750)
-follow_factor = 0.8
 
 [node name="Starfield" type="Node2D" parent="."]
 z_index = -10
@@ -52,10 +50,6 @@ script = ExtResource("13")
 
 [node name="SpringGrid" type="Node2D" parent="." groups=["spring_grid"]]
 script = ExtResource("2")
-cols = 56
-rows = 101
-spacing = 35.0
-arena_half = Vector2(950, 1750)
 
 [node name="Player" parent="." instance=ExtResource("3")]
 

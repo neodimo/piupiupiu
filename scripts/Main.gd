@@ -12,6 +12,10 @@ var _bgm: AudioStreamPlayer
 var _upgrade_menu: UpgradeMenu
 var _echo: EchoTwin
 
+## Before any child wakes up: they all read the arena's size.
+func _enter_tree() -> void:
+	Arena.fit(ScreenLayout.view)
+
 func _ready() -> void:
 	instance = self
 	_apply_post_fx()
@@ -97,12 +101,12 @@ static func spawn_score_popup(pos: Vector2, points: int, color: Color = Color(1.
 		return
 	var lbl := Label.new()
 	lbl.text = "+%d" % points
-	Look.style(lbl, 44, color)
+	Look.style(lbl, 34, color)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.z_index = 60
-	lbl.pivot_offset = Vector2(60, 40)
+	lbl.pivot_offset = Vector2(60, 24)
 	instance.add_child(lbl)
-	lbl.global_position = pos + Vector2(-60, -40)
+	lbl.global_position = pos + Vector2(-60, -24)
 	lbl.scale = Vector2(0.15, 0.15)
 	var t := lbl.create_tween()
 	t.set_parallel(true)

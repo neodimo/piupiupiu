@@ -1,14 +1,12 @@
 extends Area2D
-## Wave enemy — ejected straight out of the elongated emitter, then travels in a
-## strict straight line across the field. When it reaches the far side it turns
-## 180° and retraces its path, back and forth. Its narrow pointy front always
-## faces the direction it's moving. A row of them = a wall you weave through.
-## Own art: a rounded neon triangle.
+## Wave enemy: takes no notice of the ship. It races in a strict straight line to
+## the far wall, turns round and races back, for as long as it lives. Rows of
+## them cross the field like a comb with gaps to slip through. Its narrow pointy
+## front always faces the way it is going. Own art: a rounded neon triangle.
 
-@export var patrol_speed: float = 260.0
-@export var max_health: float = 60.0
+@export var patrol_speed: float = 440.0
+@export var max_health: float = 40.0
 @export var points: int = 10
-@export var bounds: Vector2 = Vector2(900, 1650)
 
 var _health: float
 var _dir: Vector2 = Vector2.DOWN            # strict straight travel direction
@@ -32,6 +30,7 @@ func _orient() -> void:
 	($Sprite as Node2D).rotation = _dir.angle() + PI * 0.5
 
 func _physics_process(delta: float) -> void:
+	var bounds := Arena.inner()
 	global_position += _dir * patrol_speed * delta
 	# turn 180° at the far side and keep going
 	if _dir.x > 0.0 and global_position.x > bounds.x:
@@ -59,6 +58,6 @@ func _die() -> void:
 		grid.disturb(global_position, 700.0)
 	Main.spawn_death_vfx(global_position, Color(1.0, 0.4, 1.4), true)
 	Main.spawn_score_popup(global_position, points * GameSession.multiplier, Color(1.0, 0.5, 1.6))
-	Main.spawn_mult_bits(global_position, 2, 5)
+	Main.spawn_mult_bits(global_position, 1, 1)
 	Settings.buzz(18)
 	queue_free()

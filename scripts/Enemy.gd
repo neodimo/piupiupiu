@@ -1,39 +1,44 @@
 extends Area2D
-## Homing enemy — accelerating chase, mirrors EnemyFollowPlayer.cs + Enemy.cs.
+## Basic enemy: heads straight for the ship. Slow alone, it arrives in crowds
+## that flow after the ship together, and the longer one is left unharmed the
+## faster it hunts.
 
-@export var homing_speed_min: float = 260.0
-@export var homing_speed_max: float = 340.0
-@export var acceleration: float = 380.0
-@export var max_health: float = 100.0
+@export var speed_start: float = 235.0
+@export var speed_full: float = 480.0
+## Seconds before it starts to hurry, and seconds it takes to reach full speed.
+@export var patience: float = 4.0
+@export var hurry_time: float = 10.0
+## How quickly it comes round to a new heading, per second.
+@export var turning: float = 3.6
+@export var max_health: float = 40.0
 @export var points: int = 5
 
 var _health: float
-var _actual_speed: float = 0.0
-var _rand_speed: float = 0.0
-var _launch_vel: Vector2 = Vector2.ZERO
+var _age: float = 0.0
+var _pace: float = 1.0
+var _vel: Vector2 = Vector2.ZERO
 
 func spawn_launch(vel: Vector2, _index: int, _count: int, _eject_dir: Vector2) -> void:
-	_launch_vel = vel
+	_vel = vel
 
 func _ready() -> void:
 	_health = max_health
-	_rand_speed = randf_range(homing_speed_min, homing_speed_max)
+	_pace = randf_range(0.9, 1.1)
 	add_to_group("enemies")
+	add_to_group("herd")
 	var sprite := $Sprite as AnimatedSprite2D
 	Look.sprite(sprite, "enemy", 0.62, 3.2)
 	sprite.play("default")
 
 func _physics_process(delta: float) -> void:
-	# ejection kick from the emitter bleeds off before homing takes over
-	if _launch_vel.length() > 8.0:
-		global_position += _launch_vel * delta
-		_launch_vel = _launch_vel.move_toward(Vector2.ZERO, 1100.0 * delta)
 	var player := Player.instance
 	if player == null:
 		return
-	if _actual_speed < _rand_speed:
-		_actual_speed += acceleration * delta
-	global_position = global_position.move_toward(player.global_position, _actual_speed * delta)
+	_age += delta
+	var speed := lerpf(speed_start, speed_full, clampf((_age - patience) / hurry_time, 0.0, 1.0)) * _pace
+	var heading := (player.global_position - global_position).normalized() + Herd.push(self) * 0.9
+	_vel = _vel.lerp(heading * speed, 1.0 - exp(-turning * delta))
+	global_position = Arena.keep_in(global_position + _vel * delta)
 
 func take_damage(amount: float) -> void:
 	_health -= amount
@@ -51,6 +56,6 @@ func _die() -> void:
 		grid.disturb(global_position, 900.0)
 	Main.spawn_death_vfx(global_position, Color(0.4, 1.8, 0.7))
 	Main.spawn_score_popup(global_position, points * GameSession.multiplier)
-	Main.spawn_mult_bits(global_position, 1, 4)
+	Main.spawn_mult_bits(global_position, 1, 1)
 	Settings.buzz(18)
 	queue_free()

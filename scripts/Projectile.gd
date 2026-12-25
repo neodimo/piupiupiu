@@ -2,16 +2,17 @@ extends Area2D
 ## Player laser. Pooled-in-spirit (freed on hit/exit); mirrors laserPrefab.
 
 @export var speed: float = 1600.0
-var _dir: Vector2 = Vector2.UP
+var dir: Vector2 = Vector2.UP
 var _damage: float = 50.0
 var _pierces_left: int = 0
 var _ripple_time: float = 0.0
 
-func setup(dir: Vector2, damage: float = 50.0, pierces: int = 0) -> void:
-	_dir = dir
+func setup(heading: Vector2, damage: float = 50.0, pierces: int = 0) -> void:
+	dir = heading
 	_damage = damage
 	_pierces_left = pierces
 	rotation = dir.angle() + PI * 0.5
+	add_to_group("shots")
 
 func _draw() -> void:
 	const COLOR := Color(0.75, 1.5, 2.2)
@@ -20,7 +21,7 @@ func _draw() -> void:
 	draw_circle(Vector2(0, 15), 3.5, COLOR, true, -1.0, true)
 
 func _physics_process(delta: float) -> void:
-	global_position += _dir * speed * delta
+	global_position += dir * speed * delta
 	# Lasers comb the surface as they travel. Sampling instead of firing every
 	# physics tick preserves the heavy feeling without flooding the grid solver.
 	_ripple_time -= delta

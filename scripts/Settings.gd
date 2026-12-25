@@ -34,10 +34,17 @@ var god_mode: bool = false      # player can't die — for testing mechanics
 func _ready() -> void:
 	load_settings()
 
+var _last_buzz: int = -1000
+
 ## Central haptics gate — all game buzzes route through here so the toggle works.
+## In a crowd the small ones would run together into one long hum, so a small
+## buzz right after another is left out.
 func buzz(ms: int) -> void:
-	if haptics:
-		Input.vibrate_handheld(ms)
+	var now := Time.get_ticks_msec()
+	if not haptics or (ms <= 30 and now - _last_buzz < 90):
+		return
+	_last_buzz = now
+	Input.vibrate_handheld(ms)
 
 func music_db() -> float:
 	if music_volume <= 0.001:

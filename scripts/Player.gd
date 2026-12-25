@@ -11,7 +11,6 @@ static var instance: Player
 @export var move_speed: float = 900.0
 @export var fire_period: float = 0.28
 @export var projectile_scene: PackedScene
-@export var playfield_half: Vector2 = Vector2(900, 1650)
 ## Floating-joystick radius (px, in viewport space): full-tilt speed is reached
 ## when the finger is this far from where the touch began.
 @export var joystick_radius: float = 220.0
@@ -29,6 +28,7 @@ var _drone_ring: Node2D
 var _projectile_damage: float = 50.0
 var _projectile_pierce: int = 0
 var _trail: PlayerTrail
+var _pace: float = 0.0   # how fast the ship is going, 0 to 1, evened out
 
 func _ready() -> void:
 	instance = self
@@ -116,13 +116,13 @@ func _physics_process(delta: float) -> void:
 		_autopilot(delta)
 	var prev := global_position
 	global_position += _joy_vec * move_speed * delta
-	global_position.x = clampf(global_position.x, -playfield_half.x, playfield_half.x)
-	global_position.y = clampf(global_position.y, -playfield_half.y, playfield_half.y)
+	global_position = Arena.keep_in(global_position)
 	var moved := global_position.distance_to(prev)
 	if moved > 0.5:
 		var grid := get_tree().get_first_node_in_group("spring_grid")
 		if grid != null and grid.has_method("disturb"):
 			grid.disturb(global_position, moved * Settings.player_distortion, clampf(45.0 + Settings.player_distortion * 2.2, 55.0, 125.0))
+	_paint_grid(prev, moved / (move_speed * delta))
 	_trail.track(global_position, delta)
 
 	_fire_cooldown -= delta
@@ -130,6 +130,14 @@ func _physics_process(delta: float) -> void:
 		_fire_cooldown = _cur_fire_period
 		_fire()
 	queue_redraw()   # targeting line
+
+## Colour the net the ship is flowing through: a wide, bright band at full
+## speed, a small halo at rest.
+func _paint_grid(from: Vector2, pace: float) -> void:
+	_pace = lerpf(_pace, minf(pace, 1.0), 0.12)
+	var grid := get_tree().get_first_node_in_group("spring_grid") as Node2D
+	if grid != null:
+		grid.paint(from, global_position, lerpf(130.0, 270.0, _pace))
 
 ## Faint targeting line to the nearest enemy (Unity DrawLineToClosestEnemy).
 func _draw() -> void:
@@ -145,7 +153,7 @@ func _draw() -> void:
 var _demo_t: float = 0.0
 func _autopilot(delta: float) -> void:
 	_demo_t += delta
-	var wander := Vector2(sin(_demo_t * 0.7) * 360.0, cos(_demo_t * 0.9) * 620.0)
+	var wander := Vector2(sin(_demo_t * 0.7), cos(_demo_t * 0.9)) * Arena.half * 0.45
 	var flee := Vector2.ZERO
 	var e := _nearest_enemy()
 	if e != null:

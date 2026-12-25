@@ -9,6 +9,9 @@ signal leveled_up(level: int)
 
 const _SAVE_PATH := "user://hs.dat"
 const MULT_DECAY_TIME := 4.5
+## Kills to the first level, and how many more each later level takes.
+const FIRST_LEVEL := 20
+const LEVEL_STEP := 19
 
 var current_score: int = 0
 var high_score: int = 0
@@ -17,7 +20,7 @@ var is_running: bool = true
 
 var exp: int = 0
 var level: int = 0
-var _exp_required: int = 12
+var _exp_required: int = FIRST_LEVEL
 
 var _mult_timer: float = 0.0
 
@@ -40,7 +43,7 @@ func reset() -> void:
 	_mult_timer = 0.0
 	exp = 0
 	level = 0
-	_exp_required = 12
+	_exp_required = FIRST_LEVEL
 	score_changed.emit(current_score, multiplier)
 	exp_changed.emit(0, _exp_required, 0)
 
@@ -59,7 +62,7 @@ func _add_exp(amount: int) -> void:
 	if exp >= _exp_required:
 		exp -= _exp_required
 		level += 1
-		_exp_required = 12 + level * 6
+		_exp_required = FIRST_LEVEL + level * LEVEL_STEP
 		leveled_up.emit(level)
 	exp_changed.emit(exp, _exp_required, level)
 
