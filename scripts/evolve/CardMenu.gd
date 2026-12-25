@@ -48,6 +48,7 @@ func _ready() -> void:
 	_title = Look.label("", 84)
 	_hint = Look.label("", 42)
 	for l: Label in [_title, _hint]:
+		l.clip_text = true   # or it would not get smaller than its largest words
 		_panel.add_child(l)
 	_swap = Look.button(Glass.inset(200.0), func():
 		if _awake():
@@ -146,7 +147,7 @@ func _layout() -> void:
 	var low: Rect2 = ScreenLayout.low
 	# One sheet, clear of the display above it and over the progress bar.
 	var pane: Rect2 = ScreenLayout.actions if ScreenLayout.split else low
-	var above := maxf(pane.position.y + 16.0, corner.end.y + 84.0)
+	var above := maxf(pane.position.y + 16.0, corner.end.y + 104.0)
 	var below := minf(pane.end.y - 16.0, low.end.y - 122.0)
 	var beside := ScreenLayout.split and (below - above - HEADER - gaps) / count < LOW
 	var tall := minf(CARD, (below - above - gaps - (0.0 if beside else HEADER)) / count)
@@ -184,7 +185,7 @@ func _layout() -> void:
 		# A narrow sheet sets both smaller, the title first.
 		_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		Look.fit(_hint, w * 0.55 - 20.0, 42)
-		var says := Look.font().get_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _hint.get_theme_font_size("font_size")).x + 8.0
+		var says := Look.font().get_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _hint.get_theme_font_size("font_size")).x + 12.0
 		_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		Look.fit(_title, w - says - 72.0, 84)
 		ScreenLayout.place(_title, Rect2(x + 16.0, y - 10.0, w - says - 66.0, 110.0))
