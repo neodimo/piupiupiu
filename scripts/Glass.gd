@@ -31,7 +31,7 @@ static func solid(radius: float, top: Color, bottom: Color, rim := Color(1, 1, 1
 ## A card or a button that lies on a sheet of glass and lets it show through.
 static func inset(radius: float, color := Color.WHITE) -> Glass:
 	if color == Color.WHITE:
-		return solid(radius, Color(1, 1, 1, 0.13), Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.42))
+		return solid(radius, Color(1, 1, 1, 0.10), Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.42))
 	return solid(radius, Color(Look.deep(color, 0.15), 0.56), Color(Look.deep(color, 0.07), 0.50), Color(color.lightened(0.5), 0.8))
 
 ## The square behind an ability's icon: its colour, deep enough for white on it.

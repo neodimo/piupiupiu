@@ -26,7 +26,7 @@ uniform float blur = 26.0;
 uniform float bevel = 26.0;
 uniform float refr = 30.0;
 uniform float gain = 3.4;       // light the glass gathers
-uniform float cap = 0.20;       // brightest the picture behind may get, so text stays readable
+uniform float cap = 0.155;       // brightest the picture behind may get, so text stays readable
 uniform float sat = 1.35;
 
 const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
@@ -56,12 +56,16 @@ void fragment() {
 		float lod = max(log2(blur * 0.34 / px), 0.0);
 		float turn = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		vec3 a = vec3(0.0);
+		float all = 0.0;
 		for (int i = 0; i < 16; i++) {
 			float t = float(i) * 2.3999632 + turn * 1.6;
-			float far = sqrt((float(i) + 0.5) / 16.0) * blur;
-			a += min(textureLod(screen_tex, uv + vec2(cos(t), sin(t)) * far * to_uv, lod).rgb, vec3(1.6));
+			float out_by = (float(i) + 0.5) / 16.0;
+			float far = sqrt(out_by) * blur * 1.35;
+			float much = exp(-2.0 * out_by);
+			all += much;
+			a += much * min(textureLod(screen_tex, uv + vec2(cos(t), sin(t)) * far * to_uv, lod).rgb, vec3(1.6));
 		}
-		a *= gain / 16.0;
+		a *= gain / all;
 		float lum = dot(a, LUM);
 		a = max(mix(vec3(lum), a, sat), 0.0) * cap / (cap + lum);
 		vec4 milk = mix(tint, tint2, clamp(0.5 + 0.5 * (p.y / b.y * 0.7 + p.x / b.x * 0.3), 0.0, 1.0));
