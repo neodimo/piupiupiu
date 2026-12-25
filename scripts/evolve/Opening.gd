@@ -14,6 +14,7 @@ signal over
 
 const FAR := 470.0
 const BITS := 7
+const REST := 0.9                # seconds of peace between one lot and the next
 
 var run: EvolveRun
 var _ship: Player
@@ -21,6 +22,7 @@ var _step := 0
 var _t := 0.0                    # seconds into the step
 var _idle := 0.0
 var _flown := 0.0
+var _waits := false
 var _was := Vector2.ZERO
 var _finger: Finger
 var _bits: Array[Node] = []
@@ -52,6 +54,14 @@ func lost() -> float:
 func _next() -> void:
 	_step += 1
 	_t = 0.0
+	_waits = _step in [2, 3]
+
+## True once, after a moment of peace.
+func _due() -> bool:
+	if not _waits or _t < REST:
+		return false
+	_waits = false
+	return true
 
 func _physics_process(delta: float) -> void:
 	_t += delta
@@ -65,25 +75,27 @@ func _physics_process(delta: float) -> void:
 		0:   # find out how to fly, with something to fly to
 			if _bits.is_empty() or _flown > 1500.0:
 				_next()
-				_put(1, 380.0, 0.0)
+				_put(1, 1300.0, 0.0)
 		1:   # look at it first, then shoot
 			if _t > 0.9:
 				run.arsenal.quiet = false
 				run.hud.wake()
 			if _t > 1.2 and _sleepers.is_empty():
 				_next()
-				_put(2, 190.0, 0.0)
 		2:
-			if _t > 1.0 and _sleepers.is_empty():
+			if _due():
+				_put(2, 600.0, 0.0)
+			elif _t > REST + 1.0 and _sleepers.is_empty():
 				_next()
-				_put(5, 90.0, 0.16)
 		3:   # the last of them fills the bar, which deals the cards
-			if _chose:
+			if _due():
+				_put(5, 260.0, 0.14)
+			elif _chose:
 				_next()
 				run.arsenal.quiet = true
 				run.arsenal.show_off(run.build.slots()[-1], 60.0)
 				run.arsenal.lull = 0.0
-			elif _t > 1.0 and _sleepers.is_empty() and not run.cards.visible:
+			elif _t > REST + 1.0 and _sleepers.is_empty() and not run.cards.visible:
 				run.first_cards()
 		4:
 			if _t > 0.6 and _sleepers.is_empty() and not has_meta("sent"):

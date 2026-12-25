@@ -244,7 +244,7 @@ func _teaching(run: EvolveRun) -> void:
 		run.arsenal.quiet = true   # or it would have shot the next ones before they are counted
 		run.arsenal._shots.clear()
 		if count < 5:
-			await _wait(0.5)
+			await _wait(1.3)
 	await _wait(0.3)
 
 func _child(run: EvolveRun, type: String) -> Node:
