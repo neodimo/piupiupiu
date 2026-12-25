@@ -3,13 +3,13 @@ extends Area2D
 ## that flow after the ship together, and the longer one is left unharmed the
 ## faster it hunts.
 
-@export var speed_start: float = 235.0
-@export var speed_full: float = 480.0
+@export var speed_start: float = 430.0
+@export var speed_full: float = 760.0
 ## Seconds before it starts to hurry, and seconds it takes to reach full speed.
-@export var patience: float = 4.0
-@export var hurry_time: float = 10.0
+@export var patience: float = 3.0
+@export var hurry_time: float = 7.0
 ## How quickly it comes round to a new heading, per second.
-@export var turning: float = 3.6
+@export var turning: float = 6.5
 @export var max_health: float = 40.0
 @export var points: int = 5
 

@@ -4,7 +4,7 @@ extends Area2D
 ## them cross the field like a comb with gaps to slip through. Its narrow pointy
 ## front always faces the way it is going. Own art: a rounded neon triangle.
 
-@export var patrol_speed: float = 440.0
+@export var patrol_speed: float = 860.0
 @export var max_health: float = 40.0
 @export var points: int = 10
 

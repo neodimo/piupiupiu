@@ -1,7 +1,7 @@
 extends Area2D
 ## Player laser. Pooled-in-spirit (freed on hit/exit); mirrors laserPrefab.
 
-@export var speed: float = 1600.0
+@export var speed: float = 2600.0
 var dir: Vector2 = Vector2.UP
 var _damage: float = 50.0
 var _pierces_left: int = 0
@@ -26,7 +26,7 @@ func _physics_process(delta: float) -> void:
 	# physics tick preserves the heavy feeling without flooding the grid solver.
 	_ripple_time -= delta
 	if _ripple_time <= 0.0:
-		_ripple_time = 0.075
+		_ripple_time = 0.05
 		var grid := get_tree().get_first_node_in_group("spring_grid")
 		if grid != null and grid.has_method("disturb"):
 			grid.disturb(global_position, 92.0, 115.0)

@@ -8,12 +8,14 @@ signal died
 
 static var instance: Player
 
-@export var move_speed: float = 900.0
-@export var fire_period: float = 0.28
+@export var move_speed: float = 1250.0
+@export var fire_period: float = 0.14
 @export var projectile_scene: PackedScene
-## Floating-joystick radius (px, in viewport space): full-tilt speed is reached
-## when the finger is this far from where the touch began.
-@export var joystick_radius: float = 220.0
+## How far the thumb moves for full speed, and how far before the ship moves at
+## all. In viewport units, 2.7 to a point on every phone, so 26 pt and 2 pt: a
+## small roll of the thumb.
+@export var joystick_radius: float = 70.0
+@export var joystick_dead: float = 5.0
 
 var _joy_origin: Vector2       # where the touch/press began (viewport space)
 var _joy_vec: Vector2          # current stick vector, magnitude 0..1
@@ -56,7 +58,7 @@ func apply_upgrade(kind: String) -> void:
 		"spread":
 			_shot_count = min(_shot_count + 1, 5)
 		"overcharge":
-			_cur_fire_period = maxf(0.10, _cur_fire_period * 0.84)
+			_cur_fire_period = maxf(0.06, _cur_fire_period * 0.84)
 		"drone_swarm":
 			_drone_count = min(_drone_count + 2, 6)
 			_drone_ring.count = _drone_count
@@ -66,8 +68,10 @@ func apply_upgrade(kind: String) -> void:
 			_projectile_damage = min(_projectile_damage + 18.0, 140.0)
 
 ## Floating virtual joystick: wherever a touch begins becomes the stick centre;
-## the offset of the finger from that centre (clamped to joystick_radius) drives
-## movement direction + speed. Lifting the finger stops the ship.
+## the offset of the finger from that centre drives movement direction + speed,
+## at once and with no smoothing. A finger that goes past the rim drags the
+## centre along, so turning round never takes more than a small move back.
+## Lifting the finger stops the ship dead.
 ##
 ## An opened iPhone Duo is held in two hands, so either thumb may steer: the
 ## newest touch takes the stick, and a thumb resting elsewhere cannot disturb it.
@@ -100,9 +104,14 @@ func _update_stick(pos: Vector2) -> void:
 	if not _dragging:
 		return
 	var offset := pos - _joy_origin
-	if offset.length() > joystick_radius:
-		offset = offset.normalized() * joystick_radius
-	_joy_vec = offset / joystick_radius   # magnitude 0..1
+	var reach := offset.length()
+	if reach > joystick_radius:
+		_joy_origin = pos - offset / reach * joystick_radius
+		reach = joystick_radius
+	if reach <= joystick_dead:
+		_joy_vec = Vector2.ZERO
+		return
+	_joy_vec = offset.normalized() * (reach - joystick_dead) / (joystick_radius - joystick_dead)
 
 func _end_stick() -> void:
 	_dragging = false
@@ -134,7 +143,7 @@ func _physics_process(delta: float) -> void:
 ## Colour the net the ship is flowing through: a wide, bright band at full
 ## speed, a small halo at rest.
 func _paint_grid(from: Vector2, pace: float) -> void:
-	_pace = lerpf(_pace, minf(pace, 1.0), 0.12)
+	_pace = lerpf(_pace, minf(pace, 1.0), 0.25)
 	var grid := get_tree().get_first_node_in_group("spring_grid") as Node2D
 	if grid != null:
 		grid.paint(from, global_position, lerpf(130.0, 270.0, _pace))
@@ -161,7 +170,7 @@ func _autopilot(delta: float) -> void:
 		if away.length() < 320.0:
 			flee = away.normalized() * (320.0 - away.length()) * 3.0
 	var target := wander + flee
-	_joy_vec = (target - global_position).limit_length(joystick_radius) / joystick_radius
+	_joy_vec = (target - global_position).limit_length(220.0) / 220.0 * 0.7
 
 func _fire() -> void:
 	fire_volley(global_position, 1.0, true)
@@ -267,8 +276,8 @@ class DroneRing extends Node2D:
 ## Long, tapered HDR ribbon made from recent player positions. The bright head
 ## and soft violet wake are caught by the WorldEnvironment bloom.
 class PlayerTrail extends Node2D:
-	const MAX_AGE := 1.45
-	const SAMPLE_TIME := 0.035
+	const MAX_AGE := 0.75
+	const SAMPLE_TIME := 0.016
 	const MAX_POINTS := 54
 	var _points: Array[Vector2] = []
 	var _ages: Array[float] = []

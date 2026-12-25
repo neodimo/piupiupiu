@@ -111,12 +111,12 @@ static func spawn_score_popup(pos: Vector2, points: int, color: Color = Color(1.
 	var t := lbl.create_tween()
 	t.set_parallel(true)
 	# rush toward camera: overshoot big fast, then settle — reads as "coming at you"
-	t.tween_property(lbl, "scale", Vector2(2.2, 2.2), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(lbl, "global_position:y", lbl.global_position.y - 90.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(lbl, "scale", Vector2(2.0, 2.0), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(lbl, "global_position:y", lbl.global_position.y - 90.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.chain().set_parallel(true)
-	t.tween_property(lbl, "scale", Vector2(1.4, 1.4), 0.45)
-	t.tween_property(lbl, "global_position:y", lbl.global_position.y - 180.0, 0.45)
-	t.tween_property(lbl, "modulate:a", 0.0, 0.45).set_delay(0.12)
+	t.tween_property(lbl, "scale", Vector2(1.4, 1.4), 0.28)
+	t.tween_property(lbl, "global_position:y", lbl.global_position.y - 170.0, 0.28)
+	t.tween_property(lbl, "modulate:a", 0.0, 0.2).set_delay(0.08)
 	t.chain().tween_callback(lbl.queue_free)
 
 ## Per-enemy death VFX — faithful to the Unity enemyDeath prefab: a burst of
@@ -135,11 +135,11 @@ static func spawn_death_vfx(pos: Vector2, color: Color = Color(0.5, 0.9, 1.0), b
 	p.explosiveness = 1.0
 	p.amount = 26 if big else 18
 	p.lifetime = 0.6 if big else 0.45
-	p.initial_velocity_min = 200.0
-	p.initial_velocity_max = 640.0 if big else 480.0
+	p.initial_velocity_min = 300.0
+	p.initial_velocity_max = 1700.0 if big else 1300.0
 	p.spread = 180.0
-	p.damping_min = 120.0
-	p.damping_max = 220.0
+	p.damping_min = 1400.0
+	p.damping_max = 2600.0
 	p.scale_amount_min = 0.22 if big else 0.16
 	p.scale_amount_max = 0.60 if big else 0.41
 	var sc := Curve.new()

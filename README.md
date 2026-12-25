@@ -16,7 +16,9 @@ Player drag-move + auto-fire at nearest enemy, homing enemies, ramping wave spaw
 ## The field and its enemies
 The flow takes its cue from the arcade arena shooters of the late 2000s. `scripts/Arena.gd` sets the size of the field: only a little bigger than the screen, always the same area, and shaped to the screen a run starts on. `scripts/ArenaCamera.gd` shows most of it at once.
 
-`scripts/EnemySpawner.gd` runs a steady trickle that appears anywhere, plus swarms from the corners, rows from the walls and packs of dodgers, all growing over the first three minutes. Basic enemies chase as a crowd (`scripts/Herd.gd` keeps them from stacking) and hurry if left alone, wave enemies race straight back and forth, and smart enemies weave and sidestep shots.
+`scripts/EnemySpawner.gd` runs a steady trickle that appears anywhere, plus swarms from the corners, rows from the walls and packs of dodgers, all growing over the first minute and a half, and coming faster the emptier the field is. Basic enemies chase as a crowd (`scripts/Herd.gd` keeps them from stacking) and hurry if left alone, wave enemies race straight back and forth, and smart enemies weave and sidestep shots.
+
+`Player.gd` holds the steering: a stick that starts wherever the thumb lands, reaches full speed 26 points out, follows a thumb that goes further, and has no smoothing.
 
 The ship paints the net it flies through (`SpringGrid.paint`). `paint_time`, `paint_sheet` and `paint_colors` set how long, how strong and which colours.
 

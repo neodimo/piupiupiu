@@ -6,13 +6,13 @@ class_name MultBit
 ## bumps the run multiplier. Uncollected bits fade out after a few seconds.
 ## Drawn as a small glowing bead (HDR-boosted so it blooms).
 
-@export var homing_speed_min: float = 620.0
-@export var homing_speed_max: float = 820.0
-@export var accel: float = 90.0
+@export var homing_speed_min: float = 1700.0
+@export var homing_speed_max: float = 2100.0
+@export var accel: float = 260.0
 @export var pickup_range: float = 420.0   # start homing when player is this close
 @export var collect_range: float = 46.0
-@export var lifetime: float = 6.0
-@export var arm_delay: float = 0.35       # brief delay before it can be sucked in
+@export var lifetime: float = 5.0
+@export var arm_delay: float = 0.15       # brief delay before it can be sucked in
 
 var _vel: Vector2
 var _actual_speed: float = 0.0

@@ -3,13 +3,13 @@ extends Area2D
 ## out of the way of shots. It needs a moment between dodges and has nowhere to
 ## go against a wall, so steady fire and corners both beat it.
 
-@export var chase_speed: float = 360.0
-@export var dodge_speed: float = 640.0
+@export var chase_speed: float = 540.0
+@export var dodge_speed: float = 1150.0
 ## It sees shots this far ahead, and this far to either side of their path.
-@export var sight: float = 330.0
+@export var sight: float = 520.0
 @export var lane: float = 78.0
-@export var dodge_time: float = 0.17
-@export var dodge_rest: float = 0.42
+@export var dodge_time: float = 0.11
+@export var dodge_rest: float = 0.28
 @export var max_health: float = 80.0
 @export var points: int = 20
 
@@ -37,17 +37,17 @@ func _physics_process(delta: float) -> void:
 	var player := Player.instance
 	if player == null:
 		return
-	_phase += delta * 3.4
+	_phase += delta * 6.0
 	_dodging -= delta
 	_rest -= delta
 	if _rest <= 0.0:
 		_watch_shots()
 	if _dodging > 0.0:
-		_vel = _vel.lerp(_dodge * dodge_speed, 1.0 - exp(-22.0 * delta))
+		_vel = _vel.lerp(_dodge * dodge_speed, 1.0 - exp(-32.0 * delta))
 	else:
 		var ahead := (player.global_position - global_position).normalized()
 		var heading := (ahead + ahead.orthogonal() * sin(_phase) * 0.55).normalized() + Herd.push(self) * 0.8
-		_vel = _vel.lerp(heading * chase_speed, 1.0 - exp(-5.0 * delta))
+		_vel = _vel.lerp(heading * chase_speed, 1.0 - exp(-8.0 * delta))
 	global_position = Arena.keep_in(global_position + _vel * delta)
 
 ## Step off the path of the nearest shot that would hit.

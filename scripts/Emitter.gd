@@ -7,7 +7,7 @@ class_name Emitter
 ## pill art.
 
 ## How long a new arrival is harmless.
-const ARM_TIME := 0.4
+const ARM_TIME := 0.25
 
 @export var enemy_scene: PackedScene
 @export var count: int = 1
@@ -48,10 +48,10 @@ func _ready() -> void:
 
 	# telegraph: pop in, pulse, then eject
 	var t := create_tween()
-	t.tween_property(_sprite, "scale", base_scale, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(_sprite, "modulate:a", 0.55, 0.18)
-	t.tween_property(_sprite, "modulate:a", 1.0, 0.18)
-	t.tween_interval(maxf(0.0, warn_time - 0.58))
+	t.tween_property(_sprite, "scale", base_scale, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(_sprite, "modulate:a", 0.55, 0.08)
+	t.tween_property(_sprite, "modulate:a", 1.0, 0.08)
+	t.tween_interval(maxf(0.0, warn_time - 0.28))
 	t.tween_callback(_open)
 	if stream > 0.0:
 		for i in count:
@@ -61,12 +61,13 @@ func _ready() -> void:
 		t.tween_callback(func():
 			for i in count:
 				_launch(i))
-	t.tween_property(_sprite, "scale", base_scale * 1.24, 0.12)
-	t.parallel().tween_property(_sprite, "modulate:a", 0.0, 0.35)
+	t.tween_property(_sprite, "scale", base_scale * 1.24, 0.08)
+	t.parallel().tween_property(_sprite, "modulate:a", 0.0, 0.2)
 	t.tween_callback(queue_free)
 
 func _launch(i: int) -> void:
-	var e := enemy_scene.instantiate() as Node2D
+	var e := enemy_scene.instantiate() as Area2D
+	e.monitorable = false
 	get_parent().add_child(e)
 	var way := eject_dir
 	if stream > 0.0:
@@ -77,11 +78,19 @@ func _launch(i: int) -> void:
 	e.spawn_launch(way * eject_speed, i, count, way)
 	# It fades in and can neither hurt nor be hurt until it has, in case the ship
 	# has flown onto the pod in the meantime.
-	e.set_deferred("monitorable", false)
 	e.modulate.a = 0.25
 	var t := e.create_tween()
 	t.tween_property(e, "modulate:a", 1.0, ARM_TIME)
-	t.tween_callback(e.set_deferred.bind("monitorable", true))
+	t.tween_callback(_arm.bind(e, 0))
+
+## Make a new arrival dangerous, but give a ship that is right on top of it up to
+## half a second more to get clear.
+static func _arm(e: Area2D, waited: int) -> void:
+	var ship := Player.instance
+	if waited < 10 and ship != null and ship.global_position.distance_to(e.global_position) < 170.0:
+		e.create_tween().tween_callback(_arm.bind(e, waited + 1)).set_delay(0.05)
+		return
+	e.monitorable = true
 
 func _open() -> void:
 	# kick the grid as the enemies come out
@@ -95,7 +104,7 @@ class Ring extends Node2D:
 	var _turn := 0.0
 
 	func _process(delta: float) -> void:
-		_turn += delta * 5.0
+		_turn += delta * 9.0
 		queue_redraw()
 
 	func _draw() -> void:

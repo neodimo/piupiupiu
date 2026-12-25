@@ -13,13 +13,13 @@ extends Node2D
 
 ## The grid covers the arena exactly, whatever shape that has.
 @export var spacing: float = 40.0
-@export var stiffness: float = 19.0      # slow, weighty pull back toward rest
-@export var link_stiffness: float = 17.0 # carries shockwaves through the mesh
-@export var damping: float = 1.35        # deliberately under-damped: big elastic recoil
-@export var impulse_gain: float = 3.2    # every gameplay hit lands with real force
+@export var stiffness: float = 150.0     # snaps back toward rest
+@export var link_stiffness: float = 420.0 # sends shockwaves racing through the mesh
+@export var damping: float = 5.0          # one or two quick rebounds, then calm
+@export var impulse_gain: float = 16.0   # every gameplay hit lands with real force
 @export var falloff_power: float = 1.65  # smooth edge rather than a hard impulse ring
 ## Displacement (units) at which a line is about two thirds of the way to hot.
-@export var color_energy_scale: float = 150.0
+@export var color_energy_scale: float = 110.0
 ## Colours at rest, drifting across the arena; the alpha is the line's own.
 @export var rest_violet: Color = Color(0.62, 0.38, 1.0, 0.30)
 @export var rest_blue: Color = Color(0.25, 0.66, 1.0, 0.30)
@@ -30,7 +30,7 @@ extends Node2D
 ## a big blast reads as a swell and never as a tangle.
 @export var max_swell: float = 70.0
 ## Seconds for the ship's colour to cool all the way back to the resting net.
-@export var paint_time: float = 2.2
+@export var paint_time: float = 1.0
 ## The colours it cools through, from the ship outwards.
 @export var paint_colors: PackedColorArray = PackedColorArray([
 	Color(1.00, 0.42, 0.20), Color(1.25, 0.26, 0.62), Color(1.05, 0.34, 1.45), Color(0.62, 0.62, 1.75), Color(0.62, 1.25, 1.70)])

@@ -1,13 +1,14 @@
 extends Node2D
 ## Fills the arena the way an arcade arena shooter does: a steady trickle that
 ## appears anywhere on the field, and on top of it set pieces that grow over the
-## first three minutes.
+## first minute and a half.
 ##
 ## * Swarms: basic enemies pour out of one corner, later two, then all four.
 ## * Rows:   wave enemies race out from a stretch of wall, later the whole wall.
 ## * Packs:  smart enemies come out of a corner in a tight cluster.
 ##
-## Nothing appears close to the ship, and every arrival glows first.
+## Nothing appears close to the ship, and every arrival glows first. The better
+## the player shoots, the faster they come: a thin field speeds every stream up.
 
 @export var emitter_scene: PackedScene
 @export var enemy_scene: PackedScene
@@ -16,19 +17,19 @@ extends Node2D
 @export var boss_scene: PackedScene
 
 ## Seconds until the flow is at its fullest.
-const RAMP := 180.0
+const RAMP := 90.0
 ## However long a run lasts, new arrivals wait while this many are on the field.
-const MOST_ALIVE := 100
+const MOST_ALIVE := 130
 ## Closest to the ship that anything may appear.
 const CLEARANCE := 520.0
 const CORNER_CLEARANCE := 640.0
 
 ## Each stream of arrivals: when it starts, then seconds between at the start of
 ## the run and at full flow.
-const TRICKLE := {"first": 0.4, "slow": 0.62, "fast": 0.26}
-const SWARM := {"first": 9.0, "slow": 11.0, "fast": 5.0}
-const ROW := {"first": 18.0, "slow": 14.0, "fast": 6.0}
-const PACK := {"first": 32.0, "slow": 17.0, "fast": 6.5}
+const TRICKLE := {"first": 0.2, "slow": 0.52, "fast": 0.24}
+const SWARM := {"first": 4.5, "slow": 8.0, "fast": 3.6}
+const ROW := {"first": 10.0, "slow": 9.0, "fast": 4.5}
+const PACK := {"first": 22.0, "slow": 11.0, "fast": 5.5}
 
 var _elapsed: float = 0.0
 var _next_trickle: float = TRICKLE.first
@@ -45,10 +46,14 @@ func _physics_process(delta: float) -> void:
 		_spawn_boss()
 		_next_boss_time += 150.0
 	var alive := get_tree().get_node_count_in_group("enemies")
-	# An empty field fills again at once; a full one waits until some are gone.
-	if alive < 3:
-		_next_trickle = minf(_next_trickle, _elapsed + 0.25)
-	var room := alive < mini(roundi(lerpf(24.0, 90.0, flow())), MOST_ALIVE)
+	# Clear the field and it fills again faster; let it fill up and it waits.
+	var want := lerpf(12.0, 55.0, flow())
+	var hurry := delta * 1.3 * clampf(1.0 - alive / want, 0.0, 1.0)
+	_next_trickle -= hurry
+	_next_swarm -= hurry
+	_next_row -= hurry
+	_next_pack -= hurry
+	var room := alive < mini(roundi(lerpf(32.0, 120.0, flow())), MOST_ALIVE)
 	if _elapsed >= _next_trickle:
 		_next_trickle = _elapsed + _wait(TRICKLE)
 		if room:
@@ -66,8 +71,8 @@ func _physics_process(delta: float) -> void:
 		if room and Settings.enemy_smart_enabled:
 			_pack()
 
-## How far the run has built up: 1 after three minutes, then still growing for
-## another minute and a half.
+## How far the run has built up: 1 after a minute and a half, then still growing
+## for another 45 seconds.
 func flow() -> float:
 	return clampf(_elapsed / RAMP, 0.0, 1.5)
 
@@ -81,7 +86,7 @@ func _trickle() -> void:
 		var r := randf()
 		if _elapsed > PACK.first and r < 0.05 + 0.07 * flow() and Settings.enemy_smart_enabled:
 			add_sibling(_pod(enemy_smart_scene, _open_spot(), Vector2.DOWN, 1))
-		elif _elapsed > 8.0 and r < 0.24 and Settings.enemy_wave_enabled:
+		elif _elapsed > 4.0 and r < 0.24 and Settings.enemy_wave_enabled:
 			var way: Vector2 = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT].pick_random()
 			add_sibling(_pod(enemy_wave_scene, _open_spot(), way, 1))
 		elif Settings.enemy_basic_enabled:
@@ -89,25 +94,25 @@ func _trickle() -> void:
 
 func _swarm() -> void:
 	var corners := _corners()
-	corners.resize(mini(corners.size(), 1 if _elapsed < 60.0 else 2 if _elapsed < 120.0 else 4))
-	var each := roundi(lerpf(6.0, 16.0, flow()))
+	corners.resize(mini(corners.size(), 1 if _elapsed < 30.0 else 2 if _elapsed < 60.0 else 4))
+	var each := roundi(lerpf(7.0, 16.0, flow()))
 	for corner: Vector2 in corners:
 		var pod := _pod(enemy_scene, corner, -corner.normalized(), each)
-		pod.stream = 0.13
+		pod.stream = 0.06
 		pod.fan = 0.75
-		pod.eject_speed = 620.0
+		pod.eject_speed = 1100.0
 		add_sibling(pod)
 
 func _pack() -> void:
 	var corner: Vector2 = _corners()[0]
 	var pod := _pod(enemy_smart_scene, corner, -corner.normalized(), roundi(lerpf(2.0, 7.0, flow())))
-	pod.stream = 0.10
+	pod.stream = 0.05
 	pod.fan = 0.35
-	pod.eject_speed = 560.0
+	pod.eject_speed = 1000.0
 	add_sibling(pod)
 
 ## A comb of wave enemies along the wall furthest from the ship: about half of it
-## at first, all of it after three minutes.
+## at first, all of it once the flow is full.
 func _row() -> void:
 	const GAP := 128.0
 	const PER_POD := 4
@@ -127,7 +132,7 @@ func _row() -> void:
 		var pod := _pod(enemy_wave_scene, at, way, PER_POD)
 		pod.elongated = true
 		pod.spread = GAP
-		pod.warn_time = 0.9
+		pod.warn_time = 0.55
 		add_sibling(pod)
 
 func _spawn_boss() -> void:
@@ -143,7 +148,7 @@ func _pod(scene: PackedScene, at: Vector2, way: Vector2, count: int) -> Emitter:
 	pod.eject_dir = way
 	pod.count = count
 	pod.eject_speed = 0.0
-	pod.warn_time = 0.6
+	pod.warn_time = 0.4
 	pod.tint = {enemy_wave_scene: Color(1.8, 0.9, 2.0), enemy_smart_scene: Color(1.0, 1.6, 2.4)}.get(scene, Color(1.4, 1.9, 1.2))
 	return pod
 

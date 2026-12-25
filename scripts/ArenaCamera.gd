@@ -11,7 +11,7 @@ const VIEW_AREA := 3.9e6
 ## How much room past the arena's edge the wall's line needs.
 const WALL := 34.0
 
-@export var follow_lerp: float = 8.0
+@export var follow_lerp: float = 18.0
 
 ## Camera travel for each unit the ship moves.
 var follow := Vector2.ONE

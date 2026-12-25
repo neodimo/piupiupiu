@@ -19,6 +19,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_layout = root.get_node("ScreenLayout")
+	_check_version()
 	var only := OS.get_environment("PIU_ONLY")
 	for screen: String in _layout.SIM_SCREENS:
 		if only != "" and only != screen:
@@ -30,6 +31,17 @@ func _run() -> void:
 		await _check_live_switch()
 	print("%d placements checked, %d problems" % [_checked, _failures])
 	quit(1 if _failures > 0 else 0)
+
+## The game shows one version number and TestFlight lists another; they are kept
+## in two files and have to agree.
+func _check_version() -> void:
+	var presets := ConfigFile.new()
+	presets.load("res://export_presets.cfg")
+	var listed: String = presets.get_value("preset.0.options", "application/short_version", "")
+	var shown: String = ProjectSettings.get_setting("application/config/version")
+	_checked += 1
+	if listed != shown:
+		_fail("version", "the game says %s and the iOS build says %s" % [shown, listed])
 
 func _check_screen(screen: String) -> void:
 	await _open("TitleScreen")

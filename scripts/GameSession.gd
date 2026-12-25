@@ -10,8 +10,8 @@ signal leveled_up(level: int)
 const _SAVE_PATH := "user://hs.dat"
 const MULT_DECAY_TIME := 4.5
 ## Kills to the first level, and how many more each later level takes.
-const FIRST_LEVEL := 20
-const LEVEL_STEP := 19
+const FIRST_LEVEL := 45
+const LEVEL_STEP := 60
 
 var current_score: int = 0
 var high_score: int = 0
@@ -23,6 +23,7 @@ var level: int = 0
 var _exp_required: int = FIRST_LEVEL
 
 var _mult_timer: float = 0.0
+var _mult_part: float = 0.0
 
 func _ready() -> void:
 	_load_high_score()
@@ -41,6 +42,7 @@ func reset() -> void:
 	multiplier = 1
 	is_running = true
 	_mult_timer = 0.0
+	_mult_part = 0.0
 	exp = 0
 	level = 0
 	_exp_required = FIRST_LEVEL
@@ -68,7 +70,12 @@ func _add_exp(amount: int) -> void:
 
 func bump_multiplier() -> void:
 	_mult_timer = 0.0
-	multiplier = min(multiplier + 1, 99)
+	# The higher it is, the more bits the next step takes.
+	_mult_part += 1.0 / (1.0 + multiplier * 0.08)
+	if _mult_part < 1.0:
+		return
+	_mult_part -= 1.0
+	multiplier = mini(multiplier + 1, 99)
 	score_changed.emit(current_score, multiplier)
 
 func end_run() -> void:

@@ -19,10 +19,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_phase += delta
 	_pulse -= delta
-	var target := player.global_position + Vector2(cos(_phase * 0.55), sin(_phase * 0.7)) * 440.0
-	global_position = global_position.move_toward(target, 125.0 * delta)
+	var target := player.global_position + Vector2(cos(_phase * 0.9), sin(_phase * 1.1)) * 440.0
+	global_position = global_position.move_toward(target, 260.0 * delta)
 	if _pulse <= 0.0:
-		_pulse = 2.4
+		_pulse = 1.5
 		var grid := get_tree().get_first_node_in_group("spring_grid")
 		if grid and grid.has_method("disturb"):
 			grid.disturb(global_position, 2800.0, 220.0)
