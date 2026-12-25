@@ -108,7 +108,7 @@ func _build_home() -> void:
 		_home.add_child(b)
 
 func _step(icon: String, by: int) -> Button:
-	var b := Look.button(Glass.solid(60.0, Color("4a1fb8"), Color("1c0a58"), Color("a98bff"), 0.4), func():
+	var b := Look.button(Glass.inset(60.0), func():
 		Evolve.depth = clampi(Evolve.depth + by, 1, Evolve.depth_open)
 		_refresh())
 	var i := Look.icon(icon)
@@ -186,7 +186,7 @@ func _shop_row(id: String) -> Control:
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var tile := Look.box(Glass.tile(color))
 	card.add_child(tile)
-	var art := Look.icon(info.icon, color.lightened(0.75))
+	var art := Look.icon(info.icon, Color.WHITE)
 	tile.add_child(art)
 	Look.fill(art, 4.0)
 	var name := Look.label(info.name, 44, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
@@ -200,7 +200,7 @@ func _shop_row(id: String) -> Control:
 	pips.draw.connect(func():
 		var most: int = info.cost.size()
 		for k in most:
-			pips.draw_circle(Vector2(pips.size.x - 9.0 - (most - 1 - k) * 24.0, 9.0), 7.5, color.lightened(0.3) if k < Evolve.has(id) else Color(1, 1, 1, 0.22), true, -1.0, true))
+			pips.draw_circle(Vector2(pips.size.x - 9.0 - (most - 1 - k) * 24.0, 9.0), 7.5, color.lightened(0.3) if k < Evolve.has(id) else Color(1, 1, 1, 0.3), true, -1.0, true))
 	for c: Control in [name, line, cost, pips]:
 		card.add_child(c)
 	card.resized.connect(func():
@@ -269,7 +269,7 @@ func _refresh() -> void:
 		var p := Evolve.price(id)
 		var l: Label = _rows[id].cost
 		l.text = "Full" if p == 0 else str(p)
-		l.add_theme_color_override("font_color", Look.SOFT if p == 0 else Look.AMBER.lightened(0.35) if p <= Evolve.sparks else Color(Look.SOFT, 0.55))
+		l.add_theme_color_override("font_color", Look.SOFT if p == 0 else Look.AMBER.lightened(0.35) if p <= Evolve.sparks else Color(Look.SOFT, 0.7))
 		(_rows[id].pips as Control).queue_redraw()
 	_layout_wallet()
 

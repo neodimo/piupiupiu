@@ -3,8 +3,8 @@ class_name Look
 ## screen is made of the same frosted parts. Sizes are viewport units; about 2.7
 ## of them make a point on every phone (see ScreenLayout).
 
-const INK := Color("f6f3ff")
-const SOFT := Color("e9e5ff")
+const INK := Color("ffffff")
+const SOFT := Color("f0edff")
 const PINK := Color("ff62c8")
 const BLUE := Color("5fd4ff")
 const VIOLET := Color("c77dff")
@@ -29,12 +29,22 @@ const CARD := 64.0
 const TILE := 46.0
 
 const _TYPEFACE := preload("res://art/fonts/Quicksand.ttf")
+const _INK := preload("res://art/ink.gdshader")
 static var _fonts := {}
+static var _ink: ShaderMaterial
 static var _dot: Texture2D
 
 ## The same colour at full strength, for light rather than for words.
 static func vivid(color: Color) -> Color:
 	return Color.from_hsv(color.h, clampf(color.s * 1.45, 0.55, 0.95), 1.0)
+
+## The same colour, as light or as deep as `lum` asks: how bright it is to the eye,
+## where white is 1. White words are easy to read on anything up to about 0.18.
+static func deep(color: Color, lum: float) -> Color:
+	var c := vivid(color).srgb_to_linear()
+	c = c.lerp(Color(c.get_luminance(), c.get_luminance(), c.get_luminance()), 0.12)
+	var k := lum / maxf(c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, 0.001)
+	return Color(minf(c.r * k, 1.0), minf(c.g * k, 1.0), minf(c.b * k, 1.0)).linear_to_srgb()
 
 static func font(weight := 700) -> Font:
 	if not _fonts.has(weight):
@@ -56,6 +66,7 @@ static func label(text: String, size: int, color := INK, weight := 700, align :=
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	style(l, size, color, weight)
+	l.material = ink()
 	return l
 
 ## Set a one-line label as large as fits in `width`, up to `size`.
@@ -72,7 +83,15 @@ static func icon(name: String, tint := INK) -> TextureRect:
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.modulate = tint
+	r.material = ink()
 	return r
+
+## What every word and icon is printed with (art/ink.gdshader).
+static func ink() -> ShaderMaterial:
+	if _ink == null:
+		_ink = ShaderMaterial.new()
+		_ink.shader = _INK
+	return _ink
 
 ## An empty box that lets touches through.
 static func box(back: Glass = null) -> Control:
@@ -95,15 +114,18 @@ static func button(back: Glass, action: Callable) -> Button:
 	b.pressed.connect(action)
 	return b
 
-## Glass pill with an icon at its left end and the caption in the middle.
-static func pill(caption: String, icon_name: String, action: Callable, main := false) -> Button:
-	var b := button(Glass.frost(200.0, Glass.MAIN if main else {}), action)
+## Glass pill with an icon at its left end and the caption in the middle. One that
+## lies `on_glass` lets the sheet under it show through.
+static func pill(caption: String, icon_name: String, action: Callable, main := false, on_glass := false) -> Button:
+	var back := Glass.solid(200.0, Glass.MAIN.tint, Glass.MAIN.tint2, Glass.MAIN.rim, 0.25, 0.1) if main and on_glass \
+		else Glass.inset(200.0) if on_glass else Glass.frost(200.0, Glass.MAIN if main else {})
+	var b := button(back, action)
 	var i := icon(icon_name)
 	b.add_child(i)
 	var l := label(caption, BUTTON)
 	b.add_child(l)
 	b.resized.connect(func():
-		var s := minf(84.0, b.size.y - 28.0)
+		var s := minf(88.0, b.size.y - 24.0)
 		ScreenLayout.place(i, Rect2(34.0, (b.size.y - s) * 0.5, s, s))
 		# Centred on the button if the words fit there, or else beside the icon.
 		var wide := font().get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, BUTTON).x > b.size.x - 230.0

@@ -21,13 +21,13 @@ func _ready() -> void:
 	var evolve := "Best  %s" % Look.commas(Evolve.best_score) if Evolve.best_score > 0 else "Pick upgrades as you fly"
 	_mode("Arcade", arcade, "play", Glass.MAIN_BLUE, _start)
 	_mode("Evolve", evolve, "fusion", Glass.MAIN, _evolve)
-	_settings = Look.button(Glass.frost(200.0, Glass.between(Look.TUBE_VIOLET, Look.TUBE_BLUE)), _open_settings)
+	_settings = Look.button(Glass.frost(200.0), _open_settings)
 	_settings.tooltip_text = "Settings"
 	$UI.add_child(_settings)
 	var sliders := Look.icon("gear")
 	_settings.add_child(sliders)
 	Look.fill(sliders, 26.0)
-	_version = Look.label("v%s" % ProjectSettings.get_setting("application/config/version"), 26, Color(Look.SOFT, 0.6), 700, HORIZONTAL_ALIGNMENT_RIGHT)
+	_version = Look.label("v%s" % ProjectSettings.get_setting("application/config/version"), 27, Color(Look.SOFT, 0.85), 700, HORIZONTAL_ALIGNMENT_RIGHT)
 	$UI.add_child(_version)
 
 	_layout()
@@ -56,7 +56,7 @@ func _layout() -> void:
 	const GAP := 28.0
 	const WIDTH := 780.0
 	const HIGH := TALL * 2.0 + GAP
-	var safe: Rect2 = ScreenLayout.safe
+	var safe: Rect2 = ScreenLayout.low
 	var logo := safe
 	var box: Rect2
 	if ScreenLayout.split:

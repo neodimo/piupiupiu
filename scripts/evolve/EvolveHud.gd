@@ -3,13 +3,14 @@ extends Control
 ## What an Evolve run adds to the display: the build as a short row of icons, the
 ## sector, and big short messages. Icons only, because this is read at a glance.
 
-const ICON := 58.0
-const GAP := 12.0
+const ICON := 76.0
+const GAP := 16.0
 
 var run: EvolveRun
 var _plate: Control
 var _row: Control
 var _sector: Label
+var _slip: Control
 var _title: Label
 var _line: Label
 var _tween: Tween
@@ -20,14 +21,15 @@ var _since := 0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_plate = Look.box(Glass.frost(44.0, Glass.between(Look.TUBE_PINK, Look.TUBE_VIOLET, {"rim_w": 3.0, "halo": 0.35})))
+	_plate = Look.box(Glass.frost(52.0))
 	add_child(_plate)
 	_row = Look.box()
 	add_child(_row)
-	_sector = Look.label("", 34, Color(Look.INK, 0.9), 700, HORIZONTAL_ALIGNMENT_RIGHT)
-	_sector.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.16, 0.8))
-	_sector.add_theme_constant_override("outline_size", 10)
-	add_child(_sector)
+	_slip = Look.box(Glass.frost(40.0))
+	add_child(_slip)
+	_sector = Look.label("", 38)
+	_slip.add_child(_sector)
+	Look.fill(_sector)
 	_title = Look.label("", 92)
 	_line = Look.label("", 40, Look.SOFT)
 	for l: Label in [_title, _line]:
@@ -41,8 +43,8 @@ func _ready() -> void:
 func _layout() -> void:
 	var b := Hud.button_rect()
 	var safe: Rect2 = ScreenLayout.safe
-	ScreenLayout.place(_row, Rect2(safe.position.x + 56.0, b.end.y + 28.0, 560.0, ICON))
-	ScreenLayout.place(_sector, Rect2(b.end.x - 330.0, b.end.y + 26.0, 330.0, 50.0))
+	ScreenLayout.place(_row, Rect2(safe.position.x + 60.0, b.end.y + 32.0, 660.0, ICON))
+	ScreenLayout.place(_slip, Rect2(b.end.x - 214.0, b.end.y + 20.0, 214.0, 72.0))
 	var pane: Rect2 = ScreenLayout.info
 	var top := maxf(b.end.y + 150.0, pane.position.y + 40.0)
 	ScreenLayout.place(_title, Rect2(pane.position.x, top, pane.size.x, 116.0))
@@ -57,27 +59,27 @@ func refresh() -> void:
 		var fused: bool = Kit.FUSIONS.has(id)
 		var parts: Array = Kit.FUSIONS[id].of if fused else [id]
 		for k in parts.size():
-			_icon(parts[k], x + k * 34.0, Kit.info(id).color, 0 if fused else run.build.level(id))
-		x += ICON + GAP + (34.0 if fused else 0.0)
+			_icon(parts[k], x + k * 44.0, Kit.info(id).color, 0 if fused else run.build.level(id))
+		x += ICON + GAP + (44.0 if fused else 0.0)
 	x += 10.0
 	for id in run.build.cores():
 		_icon(id, x, Look.INK, 0)
 		x += ICON * 0.8 + 6.0
 	_plate.visible = x > 20.0
-	ScreenLayout.place(_plate, Rect2(_row.position - Vector2(22.0, 10.0), Vector2(x + 30.0, ICON + 32.0)))
+	ScreenLayout.place(_plate, Rect2(_row.position - Vector2(26.0, 12.0), Vector2(x + 26.0, ICON + 40.0)))
 	if run.director != null:
 		_sector.text = "Sector %d" % run.director.sector
 
 func _icon(id: String, x: float, color: Color, level: int) -> void:
 	var core: bool = Kit.CORES.has(id)
 	var s := ICON * (0.72 if core else 1.0)
-	var i := Look.icon(Kit.info(id).icon, color.lightened(0.35))
+	var i := Look.icon(Kit.info(id).icon, color.lightened(0.6))
 	_row.add_child(i)
 	ScreenLayout.place(i, Rect2(x, (ICON - s) * 0.5, s, s))
 	if level > 0:
 		i.draw.connect(func():
 			for k in Kit.ABILITY_MAX:
-				i.draw_circle(Vector2(s * 0.5 + (k - 2) * 10.0, s + 8.0), 3.6, Color(1, 1, 1, 1.0 if k < level else 0.25), true, -1.0, true))
+				i.draw_line(Vector2(s * 0.5 + (k - 2) * 15.0 - 4.5, s + 9.0), Vector2(s * 0.5 + (k - 2) * 15.0 + 4.5, s + 9.0), Color(1, 1, 1, 1.0 if k < level else 0.28), 7.0, true))
 
 ## Take the message away at once, when a menu is about to cover it. One that had
 ## no time to be read comes back later.
