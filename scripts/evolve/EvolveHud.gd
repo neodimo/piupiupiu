@@ -13,6 +13,9 @@ var _sector: Label
 var _title: Label
 var _line: Label
 var _tween: Tween
+var _told: Array = []            # messages that wait for a quiet moment
+var _now: Array = []             # the one of those on show, if any
+var _since := 0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -76,24 +79,45 @@ func _icon(id: String, x: float, color: Color, level: int) -> void:
 			for k in Kit.ABILITY_MAX:
 				i.draw_circle(Vector2(s * 0.5 + (k - 2) * 10.0, s + 8.0), 3.6, Color(1, 1, 1, 1.0 if k < level else 0.25), true, -1.0, true))
 
-## Take the message away at once, when a menu is about to cover it.
+## Take the message away at once, when a menu is about to cover it. One that had
+## no time to be read comes back later.
 func hush() -> void:
 	if _tween:
 		_tween.kill()
+		_tween = null
+	if not _now.is_empty() and Time.get_ticks_msec() - _since < 1500:
+		_told.push_front(_now)
+	_now = []
 	_title.modulate.a = 0.0
 	_line.modulate.a = 0.0
 
-func toast(title: String, line: String, color: Color) -> void:
+## Something to read rather than to react to: it waits its turn.
+func tell(title: String, line: String, color: Color) -> void:
+	_told.append([title, line, color])
+	resume()
+
+func resume() -> void:
+	if _tween != null or _told.is_empty() or run.cards.visible:
+		return
+	var next: Array = _told.pop_front()
+	toast(next[0], next[1], next[2], 2.2)
+	_now = next
+
+func toast(title: String, line: String, color: Color, hold := 1.5) -> void:
+	hush()
+	_since = Time.get_ticks_msec()
 	_title.text = title
 	_line.text = line
 	_title.add_theme_color_override("font_color", color.lightened(0.35))
 	Look.fit(_title, _title.size.x - 40.0, 92)
 	Look.fit(_line, _line.size.x - 40.0, 40)
-	if _tween:
-		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_property(_title, "modulate:a", 1.0, 0.12)
 	_tween.parallel().tween_property(_line, "modulate:a", 1.0, 0.2)
-	_tween.tween_interval(1.5)
+	_tween.tween_interval(hold)
 	_tween.tween_property(_title, "modulate:a", 0.0, 0.4)
 	_tween.parallel().tween_property(_line, "modulate:a", 0.0, 0.4)
+	_tween.tween_callback(func():
+		_tween = null
+		_now = []
+		resume())

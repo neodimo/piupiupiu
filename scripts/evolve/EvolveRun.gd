@@ -15,7 +15,8 @@ var result: EvolveResult
 var swaps := 1
 var earned := 0
 var cleared := 0
-var news: Array[String] = []     # what this run opened up, for the result
+var news: Array[String] = []     # what this run brought that lasts, for the result
+var opened: Array[String] = []   # and what may come up from now on
 var _picks := 0                  # cards still to be chosen
 var _kills := 0
 var _main: Main
@@ -50,6 +51,7 @@ func start(main: Main, twin: EchoTwin) -> void:
 	director.sector_started.connect(_on_sector)
 	director.sector_cleared.connect(_on_cleared)
 	director.announced.connect(func(a: String, b: String): hud.toast(a, b, Look.AMBER))
+	director.explains = Evolve.runs <= 2
 	director.prize_dropped.connect(_on_prize)
 
 	hud = EvolveHud.new()
@@ -63,7 +65,11 @@ func start(main: Main, twin: EchoTwin) -> void:
 	result = EvolveResult.new()
 	main.add_child(result)
 
-	swaps = 1 + Evolve.has("look")
+	swaps = 1 + Evolve.has("look") if Evolve.can_swap() else 0
+	_unlock()
+	# What the last run opened comes up first thing in this one.
+	if Evolve.opened > 0 and not Evolve.all_open():
+		build.fresh_first = _pick_of(Evolve.opened - 1)
 	GameSession.leveled_up.connect(_on_level)
 	GameSession.scored.connect(_on_kill)
 	_gain(Evolve.starter)
@@ -71,6 +77,30 @@ func start(main: Main, twin: EchoTwin) -> void:
 	_picks = Evolve.has("start")
 	if _picks > 0:
 		_deal.call_deferred()
+
+# --- opening up ---------------------------------------------------------------------
+
+func _unlock() -> void:
+	build.shut = Evolve.shut()
+	build.fuses = Evolve.can_fuse()
+	build.pays = Evolve.shop
+
+func _pick_of(step: int) -> String:
+	var ids: Array = Kit.OPENS[step].ids
+	return ids.pick_random() if not ids.is_empty() else ""
+
+## One new thing at a time: say what it is, and put it on the next cards.
+func _open_next() -> void:
+	var step := Evolve.open_next() if opened.size() < Kit.OPENS_A_RUN else -1
+	if step < 0:
+		return
+	_unlock()
+	if step + 1 == Kit.SWAP_STEP:
+		swaps = 1 + Evolve.has("look")
+	build.fresh_first = _pick_of(step)
+	var o := Kit.opening(step)
+	opened.append(o.name)
+	hud.tell("New: %s" % o.name, o.line, o.get("color", Look.VIOLET))
 
 # --- levelling up ----------------------------------------------------------------
 
@@ -87,7 +117,8 @@ func _deal() -> void:
 		return
 	hud.hush()
 	var hurt := arsenal.hull < arsenal.hull_most and build.level("glass") == 0
-	var offers := build.offers(4 if Evolve.has("choice") else 3, hurt)
+	# Two cards until the first sector is behind the player.
+	var offers := build.offers(2 if Evolve.opened == 0 else 4 if Evolve.has("choice") else 3, hurt)
 	if offers.all(func(id: String): return id in ["repair", "sparks"]):
 		# A ship with nothing left to learn is not stopped for small change.
 		_picks = 0
@@ -111,6 +142,7 @@ func _on_chosen(id: String) -> void:
 		_deal()
 		return
 	cards.done()
+	hud.resume()
 	# A moment to find the ship again after reading.
 	arsenal.safe_for = maxf(arsenal.safe_for, 1.0)
 
@@ -130,7 +162,7 @@ func _gain(id: String) -> void:
 		if Kit.ABILITIES.has(part) and build.level(part) >= Kit.ABILITY_MAX and not part in Evolve.starters:
 			Evolve.starters.append(part)
 			Evolve.save()
-			news.append("You can now start with %s" % Kit.ABILITIES[part].name)
+			news.append("You can now start a run with %s" % Kit.ABILITIES[part].name)
 	hud.refresh()
 
 func _twin_strength() -> void:
@@ -140,7 +172,7 @@ func _twin_strength() -> void:
 
 func _celebrate(fusion: String) -> void:
 	var color: Color = Kit.FUSIONS[fusion].color
-	hud.toast(Kit.FUSIONS[fusion].name, "%s and %s are one" % [Kit.info(Kit.FUSIONS[fusion].of[0]).name, Kit.info(Kit.FUSIONS[fusion].of[1]).name], color)
+	hud.toast(Kit.FUSIONS[fusion].name, "%s and %s are now one" % [Kit.info(Kit.FUSIONS[fusion].of[0]).name, Kit.info(Kit.FUSIONS[fusion].of[1]).name], color)
 	for i in 3:
 		var w := Arsenal.Wave.new()
 		w.at = _ship.global_position
@@ -168,16 +200,22 @@ func _on_prize_taken() -> void:
 	var id := build.raisable()
 	if id == "":
 		arsenal.repair()
-		hud.toast("Repaired", "Your ship is fully grown", Look.AMBER)
+		hud.toast("Repaired", "Your ship already has every upgrade", Look.AMBER)
 		return
 	_gain(id)
-	hud.toast("%s %d" % [Kit.info(id).name, build.level(id)], Kit.says(id, build.level(id)), Kit.info(id).color)
+	hud.toast("Free upgrade: %s" % Kit.info(id).name, Kit.says(id, build.level(id)), Kit.info(id).color)
 
 # --- sectors -----------------------------------------------------------------------
 
 func _on_sector(sector: int) -> void:
 	hud.refresh()
-	hud.toast("Sector %d" % sector, director.news() if sector > 1 else "Depth %d. %s" % [Evolve.depth, Kit.depth_line(Evolve.depth)], Look.BLUE)
+	if sector == 1 and Evolve.runs == 1:
+		hud.toast("Drag to steer", "Your ship aims and shoots by itself", Look.BLUE)
+		hud.tell("Sector 1", director.news(), Look.BLUE)
+	elif sector == 1 and Evolve.depth_open > 1:
+		hud.toast("Sector 1", "Difficulty %d. %s" % [Evolve.depth, Kit.depth_line(Evolve.depth)], Look.BLUE)
+	else:
+		hud.toast("Sector %d" % sector, director.news(), Look.BLUE)
 
 func _on_cleared(sector: int, boss: bool) -> void:
 	cleared = sector
@@ -185,11 +223,12 @@ func _on_cleared(sector: int, boss: bool) -> void:
 	_earn(roundi(pay * (1.0 + 0.35 * (Evolve.depth - 1))))
 	if build.level("glass") == 0 and (Evolve.depth < 8 or boss):
 		arsenal.repair()
+	_open_next()
 	if sector == Director.SECTORS:
 		var next := mini(Evolve.depth + 1, Kit.DEEPEST)
 		if next > Evolve.depth_open:
 			Evolve.depth_open = next
-			news.push_front("Depth %d is open" % next)
+			news.push_front("Difficulty %d is open" % next)
 			Evolve.save()
 
 func _earn(amount: int) -> void:
@@ -208,6 +247,12 @@ func finish() -> void:
 	if Evolve.depth * 100 + director.sector > Evolve.best_depth * 100 + Evolve.best_sector:
 		Evolve.best_depth = Evolve.depth
 		Evolve.best_sector = director.sector
+	# Nobody flies a run for nothing: without a sector cleared, one step opens now.
+	if cleared == 0:
+		_open_next()
+	if not Evolve.shop and Evolve.sparks >= Evolve.price("guns"):
+		Evolve.shop = true
+		news.push_front("Sparks buy upgrades that last. See the Hangar")
 	Evolve.save()
 	hud.hush()
 	hud.visible = false

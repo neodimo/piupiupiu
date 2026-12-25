@@ -6,6 +6,12 @@ extends RefCounted
 var levels := {}                 # ability or core -> level
 var fused: Array[String] = []    # fusions, in the order they were made
 var rng := RandomNumberGenerator.new()
+## What a new player has not met yet, see Kit.OPENS. Nothing is held back unless
+## the run says so.
+var shut := {}                   # abilities and cores that may not come up
+var fuses := true
+var pays := true                 # whether Sparks may stand in for a card
+var fresh_first := ""            # something just opened: on the next cards for sure
 var _passed := {}                # what was on the last set of cards
 
 func _init() -> void:
@@ -46,6 +52,8 @@ func cores() -> Array[String]:
 ## Fusions that could be made right now.
 func ready_fusions() -> Array[String]:
 	var out: Array[String] = []
+	if not fuses:
+		return out
 	for f: String in Kit.FUSIONS:
 		var a: String = Kit.FUSIONS[f].of[0]
 		var b: String = Kit.FUSIONS[f].of[1]
@@ -67,13 +75,13 @@ func offers(count: int, hurt := false) -> Array[String]:
 		if level(id) > 0:
 			if level(id) < Kit.ABILITY_MAX:
 				have[id] = 3.0 + (1.5 if _partner(id) else 0.0)
-		elif room:
+		elif room and not shut.has(id):
 			fresh[id] = 2.6 if _partner(id) else 1.0
 	for id: String in Kit.CORES:
 		if level(id) > 0:
 			if level(id) < Kit.CORES[id].max:
 				have[id] = 2.0
-		elif core_room:
+		elif core_room and not shut.has(id):
 			fresh[id] = 0.9
 	if hurt:
 		fresh["repair"] = 1.6
@@ -81,6 +89,11 @@ func offers(count: int, hurt := false) -> Array[String]:
 	for id: String in _passed:
 		if pool.has(id):
 			pool[id] *= 0.3
+	if out.size() < count and fresh.has(fresh_first):
+		out.append(fresh_first)
+		pool.erase(fresh_first)
+		fresh.clear()
+	fresh_first = ""
 	if out.size() < count and not have.is_empty():
 		_draw(have, pool, out)
 	if out.size() < count and not fresh.is_empty():
@@ -88,7 +101,7 @@ func offers(count: int, hurt := false) -> Array[String]:
 	while out.size() < count and not pool.is_empty():
 		_draw(pool, pool, out)
 	for spare: String in ["repair", "sparks"]:
-		if out.size() < mini(count, 3) and not spare in out and (hurt or spare != "repair"):
+		if out.size() < mini(count, 3) and not spare in out and (hurt if spare == "repair" else pays):
 			out.append(spare)
 	_passed.clear()
 	for id in out:
@@ -97,7 +110,7 @@ func offers(count: int, hurt := false) -> Array[String]:
 
 ## Whether an ability has a neighbour on the ship that it could still fuse with.
 func _partner(id: String) -> bool:
-	if fusion_with(id) != "":
+	if not fuses or fusion_with(id) != "":
 		return false
 	return Kit.neighbours(id).any(func(n: String): return level(n) > 0 and fusion_with(n) == "")
 

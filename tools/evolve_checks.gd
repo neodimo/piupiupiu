@@ -10,7 +10,9 @@ func _ready() -> void:
 		_after_relaunch()
 	else:
 		_offers()
+		_opening()
 		_saving()
+		_trading()
 		await _runs()
 	print("%d checks, %d problems" % [_done, _bad])
 	get_tree().quit(1 if _bad else 0)
@@ -65,6 +67,87 @@ func _offers() -> void:
 	_is(fused.size() == 12, "only %d fusions ever came up" % fused.size())
 	print("the same cards twice running: %d of %d sets" % [same, sets])
 
+# --- opening one by one -------------------------------------------------------------
+
+func _opening() -> void:
+	# The list holds everything exactly once.
+	var all: Array = Kit.FIRST.duplicate()
+	for o in Kit.OPENS:
+		all.append_array(o.ids)
+		_is(o.has("name") or o.ids.size() == 1, "an opening has no name")
+	_is(all.size() == Kit.ABILITIES.size() + Kit.CORES.size(), "something never opens, or opens twice")
+	for id: String in Kit.ABILITIES.keys() + Kit.CORES.keys():
+		_is(id in all, "%s never opens" % id)
+	_is(Kit.opening(Kit.FUSE_STEP - 1).name == "Fusions" and Kit.opening(Kit.SWAP_STEP - 1).name == "Other cards", "fusions or other cards open at the wrong step")
+	for u: String in Kit.HANGAR:
+		_is(Kit.HANGAR[u].at <= Kit.OPENS.size(), "%s never goes on the shelf" % u)
+	Evolve._blank()
+	for step in Kit.OPENS.size() + 1:
+		var shut := Evolve.shut()
+		for n in 60:
+			var b := Build.new()
+			b.rng.seed = n + step * 100
+			b.shut = shut
+			b.fuses = Evolve.can_fuse()
+			b.pays = false
+			b.take("fan")
+			if step > 0 and not Kit.OPENS[step - 1].ids.is_empty():
+				b.fresh_first = Kit.OPENS[step - 1].ids[0]
+				_is(b.fresh_first in b.offers(3), "what just opened is not on the next cards")
+			for lv in 40:
+				var o := b.offers(2 if step == 0 else 3, false)
+				if o.is_empty():
+					break
+				for id in o:
+					_is(not shut.has(id), "%s came up before it was opened" % id)
+					_is(Evolve.can_fuse() or not Kit.FUSIONS.has(id), "a fusion came up before fusions were opened")
+					_is(id != "sparks", "Sparks came up before the shop was open")
+					_is(o.count(id) == 1, "%s twice on one set of cards" % id)
+				b.take(o[b.rng.randi() % o.size()])
+		_is(Evolve.open_next() == (step if step < Kit.OPENS.size() else -1), "the steps do not open in order")
+	_is(Evolve.all_open() and Evolve.shut().is_empty(), "something is still shut at the end")
+	Evolve._blank()
+
+## Two sets of progress that change places, and what someone who played before gets.
+func _trading() -> void:
+	var f := FileAccess.open(Evolve.PATH, FileAccess.WRITE)
+	f.store_string("[evolve]\nversion=1\nsparks=77\nowned={\"hull\":1}\ndepth=2\ndepth_open=2\nstarter=\"wake\"\nstarters=[\"fan\",\"drones\",\"wake\",\"arc\"]\nfound=[\"prism\"]\nbest_score=5000\nbest_sector=4\nruns=6\n")
+	f.close()
+	Evolve.load_all()
+	var whole := func() -> bool: return Evolve.sparks == 77 and Evolve.has("hull") == 1 and Evolve.depth_open == 2 and Evolve.starter == "wake" and "arc" in Evolve.starters and Evolve.found == ["prism"] and Evolve.best_score == 5000 and Evolve.runs == 6 and Evolve.all_open() and Evolve.shop
+	_is(whole.call() and Evolve.ask, "an older save lost something")
+	Evolve.save()
+	Evolve.load_all()
+	_is(whole.call() and Evolve.ask, "saving an older save lost something")
+	_is(Evolve.trade() and Evolve.has_other() and Evolve.runs == 0 and Evolve.opened == 0 and Evolve.sparks == 0 and Evolve.starters == ["fan"] and not Evolve.ask, "the new start is not a new start")
+	_is(Evolve.other().runs == 6 and Evolve.other().best_score == 5000, "what was put aside reads wrong")
+	Evolve.sparks = 9
+	Evolve.runs = 2
+	Evolve.open_next()
+	Evolve.load_all()
+	_is(Evolve.sparks == 9 and Evolve.opened == 1, "the new start was not saved")
+	_is(Evolve.trade() and whole.call() and not Evolve.ask, "the old progress did not come back whole")
+	_is(Evolve.trade() and Evolve.sparks == 9 and Evolve.opened == 1 and Evolve.runs == 2, "the new start did not come back whole")
+	# Cut off half way: before the set in use was put aside, and after.
+	var dir := DirAccess.open("user://")
+	dir.copy(Evolve.OTHER, Evolve.OTHER + ".in")
+	Evolve._mend_trade()
+	Evolve.load_all()
+	_is(Evolve.sparks == 9 and Evolve.other().runs == 6, "a trade cut off early lost something")
+	dir.copy(Evolve.OTHER, Evolve.OTHER + ".in")
+	dir.copy(Evolve.PATH, Evolve.OTHER)
+	Evolve._mend_trade()
+	Evolve.load_all()
+	_is(whole.call() and Evolve.other().runs == 2, "a trade cut off late lost something")
+	_is(not FileAccess.file_exists(Evolve.OTHER + ".in"), "a trade left its spare file behind")
+	# A file from before, with nothing in it yet, is simply a new player's.
+	Evolve._blank()
+	f = FileAccess.open(Evolve.PATH, FileAccess.WRITE)
+	f.store_string("[evolve]\nversion=1\nsparks=0\nruns=0\n")
+	f.close()
+	Evolve.load_all()
+	_is(Evolve.opened == 0 and not Evolve.ask and Evolve.starters == ["fan"], "someone who never played was taken for a veteran")
+
 # --- the save file ----------------------------------------------------------------
 
 func _saving() -> void:
@@ -90,6 +173,44 @@ func _saving() -> void:
 	Evolve.load_all()
 	_is(Evolve.sparks == 0 and Evolve.has("guns") == 5 and Evolve.has("nonsense") == 0 and Evolve.depth == 1 and Evolve.starter == "fan" and "halo" in Evolve.starters, "nonsense in the file got through")
 
+## The first run of all, as a new player gets it.
+func _first_run() -> void:
+	var tree := get_tree()
+	Evolve._blank()
+	Evolve.save()
+	tree.change_scene_to_file("res://scenes/TitleScreen.tscn")
+	await _wait(0.4)
+	tree.current_scene._evolve()
+	await _wait(0.5)
+	var run: EvolveRun = tree.current_scene.evolve
+	_is(run != null and run.build.level("fan") == 1 and run.swaps == 0, "the first run does not start at once")
+	GameSession.add_points(10, 60)
+	_is(run.cards.visible and run.cards._cards.size() == 2 and not run.cards._swap.visible, "the first cards are not two, without a swap")
+	for c in run.cards._cards:
+		_is(c.get_meta("id") in Kit.FIRST, "the first cards hold more than the first three abilities")
+	run.cards.chosen.emit(run.cards._cards[0].get_meta("id"))
+	run.director.clock = Director.LENGTH + 1.0
+	await _wait(0.2)
+	_is(run.director.sector == 2 and Evolve.opened == 1 and run.build.fresh_first == "seekers", "clearing a sector opened nothing")
+	GameSession.add_points(10, 80)
+	_is(run.cards.visible and run.cards._cards.size() == 3 and run.cards._cards.any(func(c): return c.get_meta("id") == "seekers"), "what opened is not on the next cards")
+	run.cards.chosen.emit("seekers")
+	for k in 2:
+		run._on_cleared(2 + k, false)
+	run.finish()
+	_is(run.result.visible and Evolve.opened == Kit.OPENS_A_RUN, "a run opened more or less than it may")
+	Evolve._blank()
+	Evolve.sparks = 28
+	run.result._again()
+	await _wait(0.5)
+	run = tree.current_scene.evolve
+	run.finish()
+	_is(Evolve.opened == 1 and Evolve.shop and run.result._buttons[1].visible, "a short run opened nothing, or the shop stayed shut")
+	Evolve.on = false
+	Evolve._blank()
+	Evolve.opened = Kit.OPENS.size()
+	Evolve.shop = true
+
 # --- whole runs ----------------------------------------------------------------------
 
 func _runs() -> void:
@@ -99,9 +220,12 @@ func _runs() -> void:
 	Settings.save_settings()
 	var kept := FileAccess.get_file_as_bytes("user://hs.dat")
 	var kept_settings := FileAccess.get_file_as_bytes("user://settings.cfg")
+	await _first_run()
+	Evolve.runs = 3
 	Evolve.sparks = 100
 	Evolve.owned = {"hull": 1, "start": 1, "look": 1}
 	Evolve.starter = "halo"
+	Evolve.starters.append("halo")
 	tree.change_scene_to_file("res://scenes/Hangar.tscn")
 	await _wait(0.4)
 	_is(tree.current_scene._go != null and not Evolve.on, "the Hangar did not open")

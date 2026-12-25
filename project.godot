@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="piupiupiu"
-config/version="0.13.0"
+config/version="0.14.0"
 config/description="One-finger neon arena survivor. Godot 4 rewrite of the original Unity build."
 run/main_scene="res://scenes/TitleScreen.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")

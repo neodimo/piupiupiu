@@ -26,19 +26,21 @@ The ship paints the net it flies through (`SpringGrid.paint`). `paint_time`, `pa
 The title offers **Arcade** and **Evolve**.
 
 * **Arcade** is the tight one: one life, no menus, and the same rules every time. `Main.ARCADE_STEPS` is what the gun gains at each level, always in the same order, so scores compare.
-* **Evolve** lets the player build a ship. A run is six sectors of about a minute (`scripts/evolve/Director.gd`), then no upper limit. Levels bring cards; three hits end it. Sparks earned on the way buy lasting upgrades in the Hangar, and clearing the sixth sector opens the next Depth.
+* **Evolve** lets the player build a ship. A run is six sectors of about a minute (`scripts/evolve/Director.gd`), then no upper limit. Levels bring cards; three hits end it. Sparks earned on the way buy lasting upgrades in the Hangar, and clearing the sixth sector opens the next difficulty (a Depth in the code).
 
 Everything Evolve lives in `scripts/evolve/`:
 
 | File | What it holds |
 | --- | --- |
-| `Kit.gd` | every ability, fusion, core, Hangar upgrade and Depth, with their words and prices |
+| `Kit.gd` | every ability, fusion, core, Hangar upgrade and Depth, with their words and prices, and `OPENS`, the order in which a new player meets them |
 | `Build.gd` | what a ship has in this run, and which cards come next |
 | `Arsenal.gd` | what the abilities do and how they look; the damage numbers are here |
 | `Director.gd` | sectors, set pieces, golden enemies, bosses, and how hard it all gets |
 | `Evolve.gd` | the autoload that saves what lasts, in `user://evolve.cfg` with a backup beside it. Arcade's best score and the settings are separate files that it never writes |
 
 The twelve abilities sit on a wheel, in the order of `Kit.ABILITIES`. Each can fuse with either neighbour once both are at level 3, and only once, so a new ability means two new fusions.
+
+A new player starts with three abilities and two cards at a time. Each sector cleared opens the next step of `Kit.OPENS`, at most two in a run: abilities one by one, then boosts, fusions and other cards. The Hangar shows Sparks once they can buy something and the difficulty once there is a second one. Words on cards say what a thing does to someone who has never played, with the number that changes. Saves from before 0.14 keep everything open, and Settings can trade them for a fresh start and back (`Evolve.trade`), so nobody's progress is ever wiped. `PIU_NEW=1` makes the self-playing runs start as a new player.
 
 Checks:
 

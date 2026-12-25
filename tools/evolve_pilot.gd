@@ -29,12 +29,20 @@ func _go() -> void:
 	await get_tree().process_frame
 	for n in int(_env("PIU_RUNS", "3")):
 		seed(int(_env("PIU_SEED", "1")) + n * 7919)
-		evolve.owned = {}
+		if _env("PIU_NEW", "") != "":
+			# Someone new: one profile from its first run on, nothing given.
+			if n == 0:
+				evolve._blank()
+			_want = ["fan"]
+		else:
+			evolve.opened = Kit.OPENS.size()
+			evolve.shop = true
+			evolve.owned = {}
 		for pair in _env("PIU_OWNED", "").split(",", false):
 			evolve.owned[pair.get_slice(":", 0)] = int(pair.get_slice(":", 1))
 		evolve.depth = int(_env("PIU_DEPTH", "1"))
 		evolve.depth_open = evolve.depth
-		evolve.starter = _want[0] if not _want.is_empty() and Kit.ABILITIES.has(_want[0]) else evolve.FIRST_STARTERS[n % 3]
+		evolve.starter = _want[0] if not _want.is_empty() and Kit.ABILITIES.has(_want[0]) else Kit.FIRST[n % 3]
 		evolve.on = not arcade
 		Main.demo_mode = false
 		if get_tree().current_scene != null:
@@ -113,9 +121,14 @@ func _fly(limit: float) -> void:
 	names.sort_custom(func(a, b): return tally[a] > tally[b])
 	for k in names.slice(0, 6):
 		most += "%s %d%% " % [k, roundi(100.0 * tally[k] / total)]
+	if _env("PIU_NEW", "") != "":
+		print("new player, run %d: opened %d, sparks %d, upgrades %s, brought %s %s" % [evolve_now().runs, evolve_now().opened, evolve_now().sparks, evolve_now().shop, _run.opened, _run.news])
 	print("%s %5.1fs  sector %d  level %d  hits %d  kills %d  sparks %d  score %d  crowd %.0f most %d  %s | %s | %s | %s" % [
 		"died " if not _ship.is_alive() else "lived", _t, _run.director.sector, session.level, _hits, _run._kills, _run.earned, session.current_score, crowd / steps, _busiest, ms,
 		", ".join(_run.build.fused), str(_run.build.levels).replace('"', ""), most])
+
+func evolve_now() -> Node:
+	return get_node("/root/" + "Evolve")
 
 ## Fusions first, then what was asked for, then whatever is already on board.
 func _choose() -> void:

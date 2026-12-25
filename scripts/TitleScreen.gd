@@ -18,9 +18,9 @@ func _ready() -> void:
 	move_child(demo, 0)   # keep it underneath the blur + UI
 
 	var arcade := "Best  %s" % Look.commas(GameSession.high_score) if GameSession.high_score > 0 else "Pure score, one life"
-	var evolve := "Depth %d, best  %s" % [Evolve.best_depth, Look.commas(Evolve.best_score)] if Evolve.best_score > 0 else "Build your ship, come back stronger"
+	var evolve := "Best  %s" % Look.commas(Evolve.best_score) if Evolve.best_score > 0 else "Pick upgrades as you fly"
 	_mode("Arcade", arcade, "play", Glass.MAIN_BLUE, _start)
-	_mode("Evolve", evolve, "fusion", Glass.MAIN, func(): get_tree().change_scene_to_file("res://scenes/Hangar.tscn"))
+	_mode("Evolve", evolve, "fusion", Glass.MAIN, _evolve)
 	_settings = Look.button(Glass.frost(200.0, Glass.between(Look.TUBE_VIOLET, Look.TUBE_BLUE)), _open_settings)
 	_settings.tooltip_text = "Settings"
 	$UI.add_child(_settings)
@@ -83,6 +83,13 @@ func _process(delta: float) -> void:
 func _open_settings() -> void:
 	Main.demo_mode = false
 	get_tree().change_scene_to_file("res://scenes/Settings.tscn")
+
+## The first run comes before anything there is to read or choose.
+func _evolve() -> void:
+	if Evolve.runs == 0:
+		Evolve.launch()
+	else:
+		get_tree().change_scene_to_file("res://scenes/Hangar.tscn")
 
 func _start() -> void:
 	Main.demo_mode = false
