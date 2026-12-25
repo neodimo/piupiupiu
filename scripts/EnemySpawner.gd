@@ -1,130 +1,162 @@
 extends Node2D
-## Fills the arena the way an arcade arena shooter does: a steady trickle that
-## appears anywhere on the field, and on top of it set pieces that grow over the
-## first minute and a half.
+## Plays a run's Ramp: waves that build up, peak in one or more set pieces, and
+## give a breather. All the numbers are in Ramp.gd.
 ##
-## * Swarms: basic enemies pour out of one corner, later two, then all four.
-## * Rows:   wave enemies race out from a stretch of wall, later the whole wall.
-## * Packs:  smart enemies come out of a corner in a tight cluster.
+## * SWARM   basic enemies pour out of one corner. PINCER: two opposite corners.
+##           CORNERS: all four.
+## * ROW     wave enemies race out of a stretch of wall. CROSS: from two walls at
+##           right angles. COMB: a whole wall.
+## * PACK    a tight cluster of dodgers from a corner. HUNT: from two corners.
+## * RING    basic enemies close in from all round the ship, with one way out.
 ##
-## Nothing appears close to the ship, and every arrival glows first. The better
-## the player shoots, the faster they come: a thin field speeds every stream up.
+## Nothing appears close to the ship, and every arrival glows first.
+
+## A peak begins, with the number of the wave. For banners, music and tests.
+signal peaked(wave: int)
 
 @export var emitter_scene: PackedScene
 @export var enemy_scene: PackedScene
 @export var enemy_wave_scene: PackedScene
 @export var enemy_smart_scene: PackedScene
 @export var boss_scene: PackedScene
+@export var ramp: Ramp = Ramp.new()
 
-## Seconds until the flow is at its fullest.
-const RAMP := 90.0
-## However long a run lasts, new arrivals wait while this many are on the field.
-const MOST_ALIVE := 130
 ## Closest to the ship that anything may appear.
 const CLEARANCE := 520.0
 const CORNER_CLEARANCE := 640.0
+const RING_RADIUS := 600.0
 
-## Each stream of arrivals: when it starts, then seconds between at the start of
-## the run and at full flow.
-const TRICKLE := {"first": 0.2, "slow": 0.52, "fast": 0.24}
-const SWARM := {"first": 4.5, "slow": 8.0, "fast": 3.6}
-const ROW := {"first": 10.0, "slow": 9.0, "fast": 4.5}
-const PACK := {"first": 22.0, "slow": 11.0, "fast": 5.5}
+enum Phase { BUILD, PEAK, BREATHER }
+
+var wave: int = 0
+var phase: Phase = Phase.BUILD
 
 var _elapsed: float = 0.0
-var _next_trickle: float = TRICKLE.first
-var _next_swarm: float = SWARM.first
-var _next_row: float = ROW.first
-var _next_pack: float = PACK.first
-var _next_boss_time: float = 150.0
+var _phase_time: float = 0.0
+var _trickle_due: float = 0.0
+var _queue: Array[Ramp.Piece] = []
+var _next_piece: float = 0.0
+var _last_piece: int = -1
+var _shown_wave := false
+var _shown_smart := false
+var _next_boss: float = -1.0
 
 func _physics_process(delta: float) -> void:
 	if not GameSession.is_running:
 		return
 	_elapsed += delta
-	if Settings.enemy_boss_enabled and boss_scene != null and _elapsed >= _next_boss_time:
-		_spawn_boss()
-		_next_boss_time += 150.0
+	_phase_time += delta
 	var alive := get_tree().get_node_count_in_group("enemies")
-	# Clear the field and it fills again faster; let it fill up and it waits.
-	var want := lerpf(12.0, 55.0, flow())
-	var hurry := delta * 1.3 * clampf(1.0 - alive / want, 0.0, 1.0)
-	_next_trickle -= hurry
-	_next_swarm -= hurry
-	_next_row -= hurry
-	_next_pack -= hurry
-	var room := alive < mini(roundi(lerpf(32.0, 120.0, flow())), MOST_ALIVE)
-	if _elapsed >= _next_trickle:
-		_next_trickle = _elapsed + _wait(TRICKLE)
-		if room:
-			_trickle()
-	if _elapsed >= _next_swarm:
-		_next_swarm = _elapsed + _wait(SWARM)
-		if room and Settings.enemy_basic_enabled:
-			_swarm()
-	if _elapsed >= _next_row:
-		_next_row = _elapsed + _wait(ROW)
-		if room and Settings.enemy_wave_enabled:
-			_row()
-	if _elapsed >= _next_pack:
-		_next_pack = _elapsed + _wait(PACK)
-		if room and Settings.enemy_smart_enabled:
-			_pack()
+	match phase:
+		Phase.BUILD:
+			_trickle(delta, alive)
+			var over := _phase_time - Ramp.at(ramp.build, _elapsed)
+			if over >= (ramp.mercy if in_trouble(alive) else 0.0):
+				_enter(Phase.PEAK)
+				_plan_peak()
+		Phase.PEAK:
+			_trickle(delta, alive)
+			_next_piece -= delta
+			if _next_piece <= 0.0 and alive < ramp.most_alive:
+				if _queue.is_empty():
+					_enter(Phase.BREATHER)
+				else:
+					_play(_queue.pop_front())
+					_next_piece = Ramp.at(ramp.stagger, _elapsed)
+		Phase.BREATHER:
+			var thin := alive <= Ramp.at(ramp.crowd, _elapsed, ramp.crowd_beyond) * ramp.breather_share
+			if _phase_time >= Ramp.at(ramp.breather_least if thin else ramp.breather_most, _elapsed):
+				_enter(Phase.BUILD)
 
-## How far the run has built up: 1 after a minute and a half, then still growing
-## for another 45 seconds.
-func flow() -> float:
-	return clampf(_elapsed / RAMP, 0.0, 1.5)
+## True while far more is on the field than the build-up asks for.
+func in_trouble(alive: int) -> bool:
+	return alive > Ramp.at(ramp.crowd, _elapsed, ramp.crowd_beyond) * ramp.trouble
 
-func _wait(beat: Dictionary) -> float:
-	return lerpf(beat.slow, beat.fast, flow()) * randf_range(0.8, 1.2)
+func _enter(next: Phase) -> void:
+	phase = next
+	_phase_time = 0.0
 
-## One or two loose enemies somewhere on the field. Mostly basic ones; the
-## others join in once their set piece has shown what they do.
-func _trickle() -> void:
-	for i in (2 if randf() < 0.15 + 0.35 * flow() else 1):
-		var r := randf()
-		if _elapsed > PACK.first and r < 0.05 + 0.07 * flow() and Settings.enemy_smart_enabled:
-			add_sibling(_pod(enemy_smart_scene, _open_spot(), Vector2.DOWN, 1))
-		elif _elapsed > 4.0 and r < 0.24 and Settings.enemy_wave_enabled:
-			var way: Vector2 = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT].pick_random()
-			add_sibling(_pod(enemy_wave_scene, _open_spot(), way, 1))
-		elif Settings.enemy_basic_enabled:
-			add_sibling(_pod(enemy_scene, _open_spot(), Vector2.DOWN, 1))
+## Keep the field at the crowd the ramp asks for, no faster than it allows.
+func _trickle(delta: float, alive: int) -> void:
+	var most := Ramp.at(ramp.trickle, _elapsed, ramp.trickle_beyond)
+	_trickle_due = minf(_trickle_due + most * delta, 2.0)
+	if _trickle_due < 1.0 or alive >= mini(roundi(Ramp.at(ramp.crowd, _elapsed, ramp.crowd_beyond)), ramp.most_alive):
+		return
+	_trickle_due -= 1.0
+	var r := randf()
+	if _shown_smart and r < ramp.trickle_smart and Settings.enemy_smart_enabled:
+		add_sibling(_pod(enemy_smart_scene, _open_spot(), Vector2.DOWN, 1))
+	elif _shown_wave and r > 1.0 - ramp.trickle_wave and Settings.enemy_wave_enabled:
+		add_sibling(_pod(enemy_wave_scene, _open_spot(), _any_side(), 1))
+	elif Settings.enemy_basic_enabled:
+		add_sibling(_pod(enemy_scene, _open_spot(), Vector2.DOWN, 1))
 
-func _swarm() -> void:
-	var corners := _corners()
-	corners.resize(mini(corners.size(), 1 if _elapsed < 30.0 else 2 if _elapsed < 60.0 else 4))
-	var each := roundi(lerpf(7.0, 16.0, flow()))
-	for corner: Vector2 in corners:
-		var pod := _pod(enemy_scene, corner, -corner.normalized(), each)
-		pod.stream = 0.06
-		pod.fan = 0.75
-		pod.eject_speed = 1100.0
+func _plan_peak() -> void:
+	wave += 1
+	_queue.clear()
+	_next_piece = 0.0
+	peaked.emit(wave)
+	if _next_boss < 0.0:
+		_next_boss = ramp.boss_every
+	if Settings.enemy_boss_enabled and boss_scene != null and _elapsed >= _next_boss:
+		_next_boss += ramp.boss_every
+		_spawn_boss()
+		return
+	if wave <= ramp.opening.size():
+		_queue.append(ramp.opening[wave - 1])
+		return
+	for i in roundi(Ramp.at(ramp.pieces, _elapsed, ramp.pieces_beyond)):
+		var pool: Array = ramp.allowed_from.keys().filter(func(p: int) -> bool: return ramp.allowed_from[p] <= _elapsed and p != _last_piece)
+		_last_piece = pool.pick_random()
+		_queue.append(_last_piece)
+
+func _play(piece: Ramp.Piece) -> void:
+	var size := Ramp.at(ramp.size, _elapsed, ramp.size_beyond)
+	match piece:
+		Ramp.Piece.SWARM: _swarm(1, roundi(6.0 * size))
+		Ramp.Piece.PINCER: _swarm(2, roundi(4.5 * size))
+		Ramp.Piece.CORNERS: _swarm(4, roundi(3.5 * size))
+		Ramp.Piece.ROW: _row(randf() < 0.5, minf(1.0, 0.45 * size))
+		Ramp.Piece.CROSS:
+			_row(true, minf(0.8, 0.32 * size))
+			_row(false, minf(0.8, 0.40 * size))
+		Ramp.Piece.COMB: _row(randf() < 0.5, 1.0)
+		Ramp.Piece.PACK: _pack(1, roundi(2.0 * size))
+		Ramp.Piece.HUNT: _pack(2, roundi(1.6 * size))
+		Ramp.Piece.RING: _ring(roundi(9.0 * size))
+
+## `count` basic enemies out of each of `corners` corners.
+func _swarm(corners: int, count: int) -> void:
+	if Settings.enemy_basic_enabled:
+		_from_corners(enemy_scene, corners, count, 0.06, 0.75, 1100.0)
+
+func _pack(corners: int, count: int) -> void:
+	_shown_smart = true
+	if Settings.enemy_smart_enabled:
+		_from_corners(enemy_smart_scene, corners, count, 0.05, 0.35, 1000.0)
+
+func _from_corners(scene: PackedScene, corners: int, count: int, gap: float, fan: float, speed: float) -> void:
+	for corner: Vector2 in _corners(corners):
+		var pod := _pod(scene, corner, -corner.normalized(), count)
+		pod.stream = gap
+		pod.fan = fan
+		pod.eject_speed = speed
 		add_sibling(pod)
 
-func _pack() -> void:
-	var corner: Vector2 = _corners()[0]
-	var pod := _pod(enemy_smart_scene, corner, -corner.normalized(), roundi(lerpf(2.0, 7.0, flow())))
-	pod.stream = 0.05
-	pod.fan = 0.35
-	pod.eject_speed = 1000.0
-	add_sibling(pod)
-
-## A comb of wave enemies along the wall furthest from the ship: about half of it
-## at first, all of it once the flow is full.
-func _row() -> void:
+## Wave enemies along `share` of the wall furthest from the ship.
+func _row(sideways: bool, share: float) -> void:
 	const GAP := 128.0
 	const PER_POD := 4
+	_shown_wave = true
+	if not Settings.enemy_wave_enabled:
+		return
 	var ship := _ship()
-	var sideways := randf() < 0.5
 	var inner := Arena.inner()
 	var along := inner.y if sideways else inner.x
 	var way := Vector2.LEFT if sideways else Vector2.UP
 	if (ship.x > 0.0) if sideways else (ship.y > 0.0):
 		way = -way
-	var length := along * 2.0 * minf(1.0, lerpf(0.5, 1.0, flow()))
-	var pods := maxi(1, floori(minf(length / GAP, 14.0) / PER_POD))
+	var pods := maxi(1, floori(along * 2.0 * share / GAP / PER_POD))
 	var middle := randf_range(-1.0, 1.0) * maxf(0.0, along - pods * PER_POD * GAP * 0.5)
 	for i in pods:
 		var off := middle + (i - (pods - 1) * 0.5) * PER_POD * GAP
@@ -132,7 +164,24 @@ func _row() -> void:
 		var pod := _pod(enemy_wave_scene, at, way, PER_POD)
 		pod.elongated = true
 		pod.spread = GAP
-		pod.warn_time = 0.55
+		pod.warn_time *= 1.4
+		add_sibling(pod)
+
+## Basic enemies all round the ship, but for a quarter of the circle. The way out
+## is towards the middle of the field.
+func _ring(count: int) -> void:
+	if not Settings.enemy_basic_enabled:
+		return
+	var ship := _ship()
+	var out := (-ship).angle() if ship.length() > 50.0 else randf_range(0.0, TAU)
+	for i in count:
+		var way := Vector2.from_angle(out + TAU * (0.125 + 0.75 * (i + 0.5) / count))
+		var at := ship + way * RING_RADIUS
+		# Where the field ends first there is no room for one.
+		if Arena.keep_in(at).distance_to(at) > 1.0:
+			continue
+		var pod := _pod(enemy_scene, at, -way, 1)
+		pod.warn_time *= 1.5
 		add_sibling(pod)
 
 func _spawn_boss() -> void:
@@ -148,12 +197,16 @@ func _pod(scene: PackedScene, at: Vector2, way: Vector2, count: int) -> Emitter:
 	pod.eject_dir = way
 	pod.count = count
 	pod.eject_speed = 0.0
-	pod.warn_time = 0.4
+	pod.warn_time = 0.4 * Ramp.at(ramp.warn, _elapsed)
+	pod.haste = Ramp.at(ramp.haste, _elapsed, ramp.haste_beyond)
 	pod.tint = {enemy_wave_scene: Color(1.8, 0.9, 2.0), enemy_smart_scene: Color(1.0, 1.6, 2.4)}.get(scene, Color(1.4, 1.9, 1.2))
 	return pod
 
 func _ship() -> Vector2:
 	return Player.instance.global_position if Player.instance else Vector2.ZERO
+
+func _any_side() -> Vector2:
+	return [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT].pick_random()
 
 ## Anywhere on the field that is not close to the ship.
 func _open_spot() -> Vector2:
@@ -167,9 +220,14 @@ func _open_spot() -> Vector2:
 			break
 	return best
 
-## The corners, shuffled, without any the ship is sitting in.
-func _corners() -> Array:
+## Up to `count` corners, without any the ship is sitting in. Two are opposite
+## each other when they can be.
+func _corners(count: int) -> Array[Vector2]:
 	var inner := Arena.inner() - Vector2(24.0, 24.0)
-	var all := [inner, -inner, Vector2(inner.x, -inner.y), Vector2(-inner.x, inner.y)]
-	all.shuffle()
-	return all.filter(func(c: Vector2): return c.distance_to(_ship()) >= CORNER_CLEARANCE)
+	var all: Array[Vector2] = [inner, -inner, Vector2(inner.x, -inner.y), Vector2(-inner.x, inner.y)]
+	if randf() < 0.5:
+		all = [all[2], all[3], all[0], all[1]]
+	if randf() < 0.5:
+		all = [all[1], all[0], all[3], all[2]]
+	var free := all.filter(func(c: Vector2) -> bool: return c.distance_to(_ship()) >= CORNER_CLEARANCE)
+	return free.slice(0, count)

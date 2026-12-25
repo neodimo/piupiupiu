@@ -13,6 +13,7 @@ extends Area2D
 @export var max_health: float = 80.0
 @export var points: int = 20
 
+var haste: float = 1.0   # set by the pod
 var _health: float
 var _vel: Vector2 = Vector2.ZERO
 var _phase: float = 0.0
@@ -47,7 +48,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		var ahead := (player.global_position - global_position).normalized()
 		var heading := (ahead + ahead.orthogonal() * sin(_phase) * 0.55).normalized() + Herd.push(self) * 0.8
-		_vel = _vel.lerp(heading * chase_speed, 1.0 - exp(-8.0 * delta))
+		_vel = _vel.lerp(heading * chase_speed * haste, 1.0 - exp(-8.0 * delta))
 	global_position = Arena.keep_in(global_position + _vel * delta)
 
 ## Step off the path of the nearest shot that would hit.

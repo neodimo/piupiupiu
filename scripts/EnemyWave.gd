@@ -8,6 +8,7 @@ extends Area2D
 @export var max_health: float = 40.0
 @export var points: int = 10
 
+var haste: float = 1.0   # set by the pod
 var _health: float
 var _dir: Vector2 = Vector2.DOWN            # strict straight travel direction
 
@@ -31,7 +32,7 @@ func _orient() -> void:
 
 func _physics_process(delta: float) -> void:
 	var bounds := Arena.inner()
-	global_position += _dir * patrol_speed * delta
+	global_position += _dir * patrol_speed * haste * delta
 	# turn 180° at the far side and keep going
 	if _dir.x > 0.0 and global_position.x > bounds.x:
 		global_position.x = bounds.x; _dir = -_dir; _orient()

@@ -19,6 +19,8 @@ const ARM_TIME := 0.25
 ## they pour out one after another, each up to `fan` radians off the middle.
 @export var stream: float = 0.0
 @export var fan: float = 0.0
+## Multiplies the enemies' own speed.
+@export var haste: float = 1.0
 @export var tint: Color = Color(1.6, 1.2, 2.4)
 ## Only rows of wave enemies use the long (elongated) emitter; everything else
 ## uses a ring.
@@ -68,6 +70,7 @@ func _ready() -> void:
 func _launch(i: int) -> void:
 	var e := enemy_scene.instantiate() as Area2D
 	e.monitorable = false
+	e.haste = haste
 	get_parent().add_child(e)
 	var way := eject_dir
 	if stream > 0.0:

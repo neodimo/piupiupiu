@@ -13,6 +13,7 @@ extends Area2D
 @export var max_health: float = 40.0
 @export var points: int = 5
 
+var haste: float = 1.0   # set by the pod
 var _health: float
 var _age: float = 0.0
 var _pace: float = 1.0
@@ -35,7 +36,7 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	_age += delta
-	var speed := lerpf(speed_start, speed_full, clampf((_age - patience) / hurry_time, 0.0, 1.0)) * _pace
+	var speed := lerpf(speed_start, speed_full, clampf((_age - patience) / hurry_time, 0.0, 1.0)) * _pace * haste
 	var heading := (player.global_position - global_position).normalized() + Herd.push(self) * 0.9
 	_vel = _vel.lerp(heading * speed, 1.0 - exp(-turning * delta))
 	global_position = Arena.keep_in(global_position + _vel * delta)
