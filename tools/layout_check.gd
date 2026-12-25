@@ -64,8 +64,44 @@ func _check_screen(screen: String) -> void:
 func _check_evolve(screen: String) -> void:
 	var evolve := root.get_node("Evolve")
 	var kept := {}
-	for key in ["sparks", "owned", "depth", "depth_open", "starter", "starters", "found", "best_score", "best_sector", "best_depth", "runs"]:
+	for key in ["sparks", "owned", "depth", "depth_open", "starter", "starters", "found", "best_score", "best_sector", "best_depth", "runs", "opened", "shop", "ask"]:
 		kept[key] = evolve.get(key)
+	# someone new: the Hangar with next to nothing in it, and the first cards
+	evolve._blank()
+	evolve.runs = 1
+	evolve.opened = 1
+	await _open("Hangar")
+	await _inspect(screen, "hangar_new")
+	current_scene._read("")
+	await _inspect(screen, "hangar_new_lock")
+	evolve.shop = true
+	evolve.sparks = 40
+	evolve.opened = 5
+	evolve.found.assign(["sawmoons"])
+	await _open("Hangar")
+	current_scene._read("drones")
+	await _inspect(screen, "hangar_some")
+	current_scene._show_shop(true)
+	await _inspect(screen, "upgrades_new")
+	evolve.ask = true
+	await _open("Hangar")
+	await _inspect(screen, "hangar_ask")
+	evolve._blank()
+	evolve.on = true
+	evolve.runs = 1
+	var first := await _open_game()
+	await create_timer(0.8).timeout
+	await _inspect(screen, "evolve_new")
+	first.evolve._on_level(1)
+	await _inspect(screen, "cards_new")
+	first.evolve.cards.done()
+	first.evolve.finish()
+	await _inspect(screen, "result_new")
+	evolve.on = false
+	evolve._blank()
+	evolve.opened = Kit.OPENS.size()
+	evolve.shop = true
+	evolve.starters.assign(["fan", "drones", "wake"])
 	evolve.sparks = 12345
 	evolve.owned = {"hull": 2, "choice": 1, "look": 3}
 	evolve.depth_open = 20
@@ -94,7 +130,7 @@ func _check_evolve(screen: String) -> void:
 	run.cards.present(typed, run.build, 1)
 	await _inspect(screen, "cards_three")
 	run.cards.done()
-	run.news.assign(["Depth 13 is open", "New fusion: Stormfront", "You can now start with Echo Twin"])
+	run.news.assign(["Difficulty 13 is open", "You can now start a run with Echo Twin", "New fusion: Stormfront"])
 	root.get_node("GameSession").current_score = 98765432
 	run.finish()
 	await _inspect(screen, "result")

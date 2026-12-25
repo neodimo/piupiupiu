@@ -95,6 +95,9 @@ func _ready() -> void:
 	_slider(vbox, "Grid distortion", Settings.player_distortion, 4.0, 35.0, 0.5, func(v):
 		Settings.player_distortion = v)
 
+	if Evolve.runs > 0 or Evolve.has_other():
+		_evolve_rows(_rows(_play, "Evolve"))
+
 	vbox = _rows(_play, "Enemy testing")
 	_toggle(vbox, "Basic (green)", Settings.enemy_basic_enabled, func(on):
 		Settings.enemy_basic_enabled = on)
@@ -122,6 +125,30 @@ func _ready() -> void:
 	_preview.volume_db = Settings.music_db()
 	add_child(_preview)
 	_preview.play()
+
+## Play Evolve from its first run and come back again. Nothing is thrown away, so
+## there is nothing to confirm.
+func _evolve_rows(rows: VBoxContainer) -> void:
+	var text := "Play Evolve again from the very first run. What you have now is kept, and you can bring it back here."
+	if Evolve.has_other():
+		var aside := Evolve.other()
+		text = "Playing now: %s.\nPut aside: %s." % [_progress(Evolve.runs, Evolve.best_score), _progress(aside.runs, aside.best_score)]
+	var say := Look.label(text, 32, Look.SOFT, 700, HORIZONTAL_ALIGNMENT_LEFT)
+	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	say.custom_minimum_size = Vector2(0, 126)
+	say.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var change := Look.pill("Switch back" if Evolve.has_other() else "Start over", "restart", func():
+		if Evolve.trade():
+			Settings.buzz(25)
+		for c in rows.get_children().slice(1):
+			c.queue_free()
+		_evolve_rows.call_deferred(rows))
+	change.custom_minimum_size = Vector2(0, 112)
+	rows.add_child(say)
+	rows.add_child(change)
+
+func _progress(runs: int, best: int) -> String:
+	return "a fresh start" if runs == 0 else "%d run%s, best %s" % [runs, "" if runs == 1 else "s", Look.commas(best)]
 
 func _column(layer: CanvasLayer) -> ScrollContainer:
 	var scroll := ScrollContainer.new()

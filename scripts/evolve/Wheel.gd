@@ -1,8 +1,10 @@
 class_name Wheel
 extends Control
-## The twelve abilities in a ring. Neighbours fuse, so the line between two of
-## them lights up once their fusion has been found. Tap one to read about it;
-## the ones that have been mastered can start a run.
+## The abilities that have been opened, in a ring that grows to twelve. Neighbours
+## fuse, so once fusions are open there is a line between two that can, and it
+## lights up when their fusion has been found. Tap one to read about it; the ones
+## that have been mastered can start a run. A lock stands for all that is still
+## to come, and picks "".
 
 signal picked(id: String)
 
@@ -12,7 +14,18 @@ var _t := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shut := Evolve.shut()
 	for id: String in Kit.ABILITIES:
+		if shut.has(id):
+			if not _nodes.has(""):
+				var lock := Look.button(Glass.solid(200.0, Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.03), Color(1, 1, 1, 0.3)), func(): picked.emit(""))
+				lock.set_meta("round", true)
+				var art := Look.icon("lock", Color(Look.SOFT, 0.7))
+				lock.add_child(art)
+				Look.fill(art, 26.0)
+				add_child(lock)
+				_nodes[""] = lock
+			continue
 		var open: bool = id in Evolve.starters
 		var c: Color = Kit.ABILITIES[id].color
 		var back := Glass.solid(200.0, Color(c, 0.40 if open else 0.10), Color(c, 0.12 if open else 0.04), Color(c.lightened(0.3), 0.9 if open else 0.35))
@@ -32,7 +45,7 @@ func _process(delta: float) -> void:
 
 func _spot(k: int) -> Vector2:
 	var r := minf(size.x, size.y) * 0.5
-	return size * 0.5 + Vector2.from_angle(-PI * 0.5 + TAU * k / 12.0) * (r - _node() * 0.5 - 8.0)
+	return size * 0.5 + Vector2.from_angle(-PI * 0.5 + TAU * k / _nodes.size()) * (r - _node() * 0.5 - 8.0)
 
 func _node() -> float:
 	return minf(size.x, size.y) * 0.185
@@ -45,15 +58,17 @@ func _layout() -> void:
 		k += 1
 
 func _draw() -> void:
-	var ids := Kit.ABILITIES.keys()
+	var ids := _nodes.keys()
 	var s := _node()
-	for k in 12:
+	for k in (ids.size() if Evolve.can_fuse() else 0):
 		var a := _spot(k)
-		var b := _spot((k + 1) % 12)
+		var b := _spot((k + 1) % ids.size())
+		var f := Kit.fusion_of(ids[k], ids[(k + 1) % ids.size()])
+		if f == "":
+			continue
 		var way := (b - a).normalized()
 		a += way * s * 0.5
 		b -= way * s * 0.5
-		var f := Kit.fusion_of(ids[k], ids[(k + 1) % 12])
 		if f in Evolve.found:
 			var c: Color = Kit.FUSIONS[f].color
 			draw_line(a, b, Color(c, 0.35), 14.0, true)

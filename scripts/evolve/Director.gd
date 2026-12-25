@@ -34,16 +34,17 @@ const TOUGH := [1.0, 1.25, 1.7, 2.3, 3.1, 4.2]
 ## What is new in each sector, and what may come in it. Later in the list means
 ## later in the sector.
 const PLAN := [
-	{"new": "Crowds", "pieces": ["swarm", "swarm", "row"]},
-	{"new": "Dodgers", "pieces": ["swarm", "pack", "row", "pack"]},
-	{"new": "Geodes", "pieces": ["geodes", "swarm", "row", "pack"]},
-	{"new": "Sowers", "pieces": ["sowers", "swarm", "geodes", "cross"]},
-	{"new": "The noose", "pieces": ["noose", "sowers", "swarm", "pack", "geodes"]},
-	{"new": "Everything", "pieces": ["noose", "cross", "geodes", "sowers", "swarm", "pack"]},
+	{"new": "Stay alive for a minute to clear it", "pieces": ["swarm", "swarm", "row"]},
+	{"new": "New enemies that dodge your shots", "pieces": ["swarm", "pack", "row", "pack"]},
+	{"new": "Crystals that break into pieces, then a boss", "pieces": ["geodes", "swarm", "row", "pack"]},
+	{"new": "New enemies that shoot back slowly", "pieces": ["sowers", "swarm", "geodes", "cross"]},
+	{"new": "Enemies close in around you in a ring", "pieces": ["noose", "sowers", "swarm", "pack", "geodes"]},
+	{"new": "Everything at once, then the last boss", "pieces": ["noose", "cross", "geodes", "sowers", "swarm", "pack"]},
 ]
 
 var sector := 1
 var depth := 1
+var explains := false            # say what a golden enemy is, to someone new
 var more := 1.0                  # Beacon: how many more enemies come
 var clock := 0.0                 # seconds into the sector
 var _piece_due := 3.0
@@ -110,11 +111,13 @@ func _physics_process(delta: float) -> void:
 			_set_piece()
 	if not _golden and clock > GOLD_AT:
 		_golden = true
+		if explains:
+			announced.emit("Golden enemy", "Destroy it for a free upgrade")
 		for i in (2 if depth >= 3 or sector > SECTORS else 1):
 			_send_gold()
 	if not _surged and clock > SURGE and not is_boss_sector():
 		_surged = true
-		announced.emit("Surge", "Hold on for the last stretch")
+		announced.emit("Surge", "A rush of enemies before the sector ends")
 	if is_boss_sector() and not _boss_sent and clock > BOSS_AT:
 		_boss_sent = true
 		_send_boss()
@@ -136,7 +139,7 @@ func _next_sector() -> void:
 
 func news() -> String:
 	if sector > SECTORS:
-		return "Beyond the Loom"
+		return "Past the last boss. How far can you go?"
 	return PLAN[sector - 1].new
 
 ## Pods open and send enemies at the pace of the moment. The very first ones give
@@ -224,7 +227,7 @@ func _send_boss() -> void:
 			boss.add_to_group("bosses")
 		_bosses.append(boss)
 		add_sibling(boss)
-	announced.emit("The Loom" if loom else "The Warden", "Cut the five knots, then the core" if loom else "Keep moving, it follows you")
+	announced.emit("The Loom" if loom else "The Warden", "A boss. Break its 5 knots, then its center" if loom else "A boss. Keep moving, it follows you")
 
 ## Every enemy that joins the field takes on the strength of the moment, before
 ## it wakes up.

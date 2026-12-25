@@ -1,6 +1,7 @@
 extends Node2D
-## Between Evolve runs: choose what to start with, how deep to go, and spend
-## Sparks on upgrades that last. The game plays itself behind the glass.
+## Between Evolve runs: choose what to start with, how hard it should be, and
+## spend Sparks on upgrades that last. Each of those shows up only once the player
+## has something to do with it. The game plays itself behind the glass.
 
 const ROW := 176.0
 const EDGE := 24
@@ -29,6 +30,12 @@ var _list: GridContainer
 var _rows := {}
 var _back: Button
 var _refund: Button
+var _offer: Control
+var _offer_plate: Control
+var _offer_title: Label
+var _offer_line: Label
+var _fresh: Button
+var _keep: Button
 
 func _ready() -> void:
 	Evolve.on = false
@@ -56,6 +63,9 @@ func _ready() -> void:
 	_build_home()
 	_build_shop()
 	_shop.visible = false
+	_build_offer()
+	_offer.visible = Evolve.ask
+	_home.visible = not Evolve.ask
 	_read(Evolve.starter)
 	_refresh()
 	_layout()
@@ -78,7 +88,9 @@ func _build_home() -> void:
 	_line = Look.label("", 36, Look.SOFT)
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.clip_text = true
+	_line.add_theme_constant_override("line_spacing", -4)
 	_mix = Look.label("", 32, Look.BLUE.lightened(0.5))
+	_mix.add_theme_constant_override("line_spacing", 0)
 	for l: Label in [_name, _line, _mix]:
 		_words.add_child(l)
 	_depth_plate = Look.box(Glass.frost(Look.CARD))
@@ -121,14 +133,46 @@ func _build_shop() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("v_separation", 24)
 	margin.add_child(_list)
+	var held := false
 	for id: String in Kit.HANGAR:
-		_list.add_child(_shop_row(id))
+		if Evolve.opened >= Kit.HANGAR[id].at or Evolve.has(id) > 0:
+			_list.add_child(_shop_row(id))
+		else:
+			held = true
+	if held:
+		var more := Look.label("More upgrades open as you play", 34, Look.SOFT)
+		more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		more.custom_minimum_size = Vector2(0, 110)
+		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_list.add_child(more)
 	_back = Look.pill("Back", "back", _show_shop.bind(false), true)
 	_shop.add_child(_back)
 	_refund = Look.pill("Refund", "restart", func():
 		Evolve.refund()
 		_refresh())
 	_shop.add_child(_refund)
+
+## For someone who played before abilities opened one by one.
+func _build_offer() -> void:
+	_offer = _page()
+	_offer_plate = Look.box(Glass.frost(Look.PANEL))
+	_offer.add_child(_offer_plate)
+	_offer_title = Look.label("Evolve has a new start", 62)
+	_offer_line = Look.label("It begins with 3 abilities and opens the rest as you play. Want to see it? What you have now is kept, and Settings brings it back.", Look.BODY, Look.SOFT)
+	_offer_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_offer_line.clip_text = true
+	_offer_plate.add_child(_offer_title)
+	_offer_plate.add_child(_offer_line)
+	_fresh = Look.pill("Try the new start", "play", func():
+		if Evolve.trade():
+			Evolve.launch(), true)
+	_keep = Look.pill("Keep everything open", "next", func():
+		Evolve.ask = false
+		Evolve.save()
+		_offer.visible = false
+		_home.visible = true)
+	_offer.add_child(_fresh)
+	_offer.add_child(_keep)
 
 func _shop_row(id: String) -> Control:
 	var info: Dictionary = Kit.HANGAR[id]
@@ -184,20 +228,36 @@ func _on_picked(id: String) -> void:
 ## found yet keep their names to themselves.
 func _read(id: String) -> void:
 	_wheel.chosen = id
+	if id == "":
+		_name.text = "More to come"
+		_name.add_theme_color_override("font_color", Look.INK)
+		_line.text = "Clear sectors to open it, up to %d things a run" % Kit.OPENS_A_RUN
+		_mix.text = ""
+		_layout_words()
+		return
 	var open: bool = id in Evolve.starters
 	_name.text = Kit.ABILITIES[id].name
 	_name.add_theme_color_override("font_color", (Kit.ABILITIES[id].color as Color).lightened(0.4))
-	_line.text = Kit.ABILITIES[id].line + (". You start with it" if id == Evolve.starter else "") if open else "Raise it to level 5 in a run, then you can start with it"
-	var parts: Array[String] = []
+	_line.text = Kit.ABILITIES[id].line
+	var parts: Array[String] = ["Your ship starts with this" if id == Evolve.starter else "Get it to level 5 to start with it"]
+	var shut := Evolve.shut()
+	var others: Array[String] = []
 	for n: String in Kit.neighbours(id):
 		var f := Kit.fusion_of(id, n)
-		parts.append("With %s: %s" % [Kit.ABILITIES[n].name, Kit.FUSIONS[f].name if f in Evolve.found else "a fusion to find"])
+		if not Evolve.can_fuse() or shut.has(n):
+			continue
+		if f in Evolve.found:
+			parts.append("With %s it becomes %s" % [Kit.ABILITIES[n].name, Kit.FUSIONS[f].name])
+		else:
+			others.append(Kit.ABILITIES[n].name)
+	if not others.is_empty():
+		parts.append("Can combine with %s" % " or ".join(others))
 	_mix.text = "\n".join(parts)
 	_layout_words()
 
 func _refresh() -> void:
 	_sparks.text = Look.commas(Evolve.sparks)
-	_depth.text = "Depth %d" % Evolve.depth
+	_depth.text = "Difficulty %d" % Evolve.depth
 	_depth_line.text = Kit.depth_line(Evolve.depth)
 	Look.fit(_depth_line, maxf(_depth_plate.size.x - 300.0, 200.0), 34)
 	_fade(_less, Evolve.depth > 1)
@@ -216,16 +276,14 @@ func _fade(b: Button, on: bool) -> void:
 	b.modulate.a = 1.0 if on else 0.35
 
 func _show_shop(on: bool) -> void:
+	_offer.visible = false
 	_shop.visible = on
 	_home.visible = not on
 	_heading.text = "Upgrades" if on else "Evolve"
 	_layout_wallet()
 
 func _launch() -> void:
-	Evolve.on = true
-	Evolve.save()
-	Main.demo_mode = false
-	get_tree().change_scene_to_file("res://scenes/Main.tscn")
+	Evolve.launch()
 
 func _head() -> Rect2:
 	var pane: Rect2 = ScreenLayout.info if ScreenLayout.view.x > ScreenLayout.view.y else ScreenLayout.safe
@@ -234,6 +292,7 @@ func _head() -> Rect2:
 func _layout_wallet() -> void:
 	var head := _head()
 	var w := Look.font().get_string_size(_sparks.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x + 132.0
+	_wallet.visible = Evolve.shop and not _offer.visible
 	ScreenLayout.place(_wallet, Rect2(head.end.x - w, head.position.y, w, 100.0))
 	ScreenLayout.place(_sparks, Rect2(100.0, 0.0, w - 112.0, 100.0))
 	Look.fit(_heading, head.size.x - w - 30.0, Look.TITLE)
@@ -249,7 +308,12 @@ func _layout() -> void:
 	var sideways: bool = ScreenLayout.view.x > ScreenLayout.view.y
 	var top: Rect2 = ScreenLayout.info
 	var act: Rect2
-	var choices := 176.0 + TALL * (2 if not sideways else 3) + GAP * (2 if not sideways else 3)
+	# The difficulty and the upgrades take up room only once there is a choice.
+	_depth_plate.visible = Evolve.depth_open > 1
+	_open_shop.visible = Evolve.shop
+	var plate := 176.0 + GAP if _depth_plate.visible else 0.0
+	var rows := 2 if not sideways or not _open_shop.visible else 3
+	var choices := plate + TALL * rows + GAP * (rows - 1)
 	if ScreenLayout.split:
 		act = ScreenLayout.centered(ScreenLayout.actions, Vector2(900, choices), 30.0)
 	else:
@@ -273,17 +337,19 @@ func _layout() -> void:
 	else:
 		ScreenLayout.place(_words, Rect2(top.position.x + 40.0, wheel.end.y + 16.0, top.size.x - 80.0, WORDS))
 	_layout_words()
-	var tall := minf(TALL, (act.size.y - 176.0 - GAP * (2 if not sideways else 3)) / (2 if not sideways else 3))
+	var tall := minf(TALL, (act.size.y - plate - GAP * (rows - 1)) / rows)
 	ScreenLayout.place(_depth_plate, Rect2(act.position, Vector2(act.size.x, 176.0)))
 	ScreenLayout.place(_less, Rect2(24, 34, 108, 108))
 	ScreenLayout.place(_more, Rect2(act.size.x - 132.0, 34, 108, 108))
 	ScreenLayout.place(_depth, Rect2(140, 26, act.size.x - 280.0, 68))
 	ScreenLayout.place(_depth_line, Rect2(140, 94, act.size.x - 280.0, 52))
 	Look.fit(_depth_line, act.size.x - 300.0, 34)
-	var y := act.position.y + 176.0 + GAP
+	var y := act.position.y + plate
 	ScreenLayout.place(_go, Rect2(act.position.x, y, act.size.x, tall))
 	y += tall + GAP
-	if sideways:
+	if not _open_shop.visible:
+		ScreenLayout.place(_leave, Rect2(act.position.x, y, act.size.x, tall))
+	elif sideways:
 		ScreenLayout.place(_open_shop, Rect2(act.position.x, y, act.size.x, tall))
 		ScreenLayout.place(_leave, Rect2(act.position.x, y + tall + GAP, act.size.x, tall))
 	else:
@@ -291,6 +357,26 @@ func _layout() -> void:
 		ScreenLayout.place(_open_shop, Rect2(act.position.x, y, half, tall))
 		ScreenLayout.place(_leave, Rect2(act.position.x + half + GAP, y, half, tall))
 	_layout_shop(head, sideways)
+	_layout_offer()
+
+func _layout_offer() -> void:
+	const TALL := 136.0
+	const HIGH := 460.0
+	var plate: Rect2
+	var list: Rect2
+	if ScreenLayout.split:
+		plate = ScreenLayout.centered(ScreenLayout.info, Vector2(860, HIGH))
+		list = ScreenLayout.centered(ScreenLayout.actions, Vector2(760, TALL * 2.0 + 24.0))
+	else:
+		var all: Rect2 = ScreenLayout.centered(ScreenLayout.safe, Vector2(860, HIGH + 40.0 + TALL * 2.0 + 24.0))
+		plate = Rect2(all.position, Vector2(all.size.x, HIGH))
+		list = Rect2(all.get_center().x - 380.0, plate.end.y + 40.0, 760.0, TALL * 2.0 + 24.0)
+	ScreenLayout.place(_offer_plate, plate)
+	ScreenLayout.place(_offer_title, Rect2(40.0, 40.0, plate.size.x - 80.0, 90.0))
+	Look.fit(_offer_title, plate.size.x - 80.0, 62)
+	ScreenLayout.place(_offer_line, Rect2(50.0, 140.0, plate.size.x - 100.0, plate.size.y - 180.0))
+	ScreenLayout.place(_fresh, Rect2(list.position, Vector2(list.size.x, TALL)))
+	ScreenLayout.place(_keep, Rect2(list.position + Vector2(0, TALL + 24.0), Vector2(list.size.x, TALL)))
 
 func _layout_words() -> void:
 	var w := _words.size.x - 40.0
@@ -307,10 +393,11 @@ func _layout_words() -> void:
 		while small > 22 and Look.font().get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x > w:
 			small -= 1
 	_mix.add_theme_font_size_override("font_size", small)
-	var top := (_words.size.y - 70.0 - high - 96.0) * 0.5
+	var low := 0.0 if _mix.text == "" else small * 1.3 * _mix.text.split("\n").size() + 6.0
+	var top := (_words.size.y - 70.0 - high - low - 10.0) * 0.5
 	ScreenLayout.place(_name, Rect2(20.0, top, w, 68.0))
 	ScreenLayout.place(_line, Rect2(20.0, top + 70.0, w, high))
-	ScreenLayout.place(_mix, Rect2(20.0, top + 80.0 + high, w, 86.0))
+	ScreenLayout.place(_mix, Rect2(20.0, top + 78.0 + high, w, low))
 
 func _layout_shop(head: Rect2, sideways: bool) -> void:
 	var safe: Rect2 = ScreenLayout.safe

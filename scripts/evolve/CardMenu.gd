@@ -14,8 +14,8 @@ const SWAP := 116.0
 ## Taps are ignored for this long, so a thumb still steering picks nothing.
 const GUARD := 0.35
 
-const REPAIR := {"name": "Repair", "icon": "heart", "color": Color("9dffc6"), "line": "Fill one missing piece of your hull"}
-const SPARKS := {"name": "Sparks", "icon": "spark", "color": Color("ffd15c"), "line": "6 Sparks to spend in the Hangar"}
+const REPAIR := {"name": "Repair", "icon": "heart", "color": Color("9dffc6"), "line": "Take back one hit your ship has lost"}
+const SPARKS := {"name": "Sparks", "icon": "spark", "color": Color("ffd15c"), "line": "6 Sparks to spend on upgrades after the run"}
 
 var _panel: ColorRect
 var _plate: Control
@@ -60,10 +60,10 @@ func present(offers: Array[String], build: Build, swaps: int) -> void:
 	_cards.clear()
 	for id in offers:
 		_add(id, build)
-	_title.text = "Level %d" % GameSession.level if GameSession.level > 0 else "Head start"
-	_hint.text = "Two abilities can fuse" if not build.ready_fusions().is_empty() else "Choose one"
+	_title.text = "Level up" if GameSession.level > 0 else "Head start"
+	_hint.text = "Two of your abilities can combine" if not build.ready_fusions().is_empty() else "Choose one for your ship"
 	_swap.visible = swaps > 0
-	_swap_text.text = "Swap cards (%d left)" % swaps
+	_swap_text.text = "Show other cards (%d left)" % swaps
 	_opened = Time.get_ticks_msec()
 	visible = true
 	get_tree().paused = true
@@ -91,7 +91,7 @@ func _add(id: String, build: Build) -> void:
 		tile.add_child(i)
 		art.append(i)
 	var name := Look.label(info.name, 50, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
-	var tag_text := "Fusion" if fusion else "" if id in ["repair", "sparks"] else "New" if next == 1 else "%d to %d" % [next - 1, next]
+	var tag_text := "Fusion" if fusion else "" if id in ["repair", "sparks"] else "New" if next == 1 else "Level %d" % next
 	var tag := Look.label(tag_text, 34, color.lightened(0.45), 700, HORIZONTAL_ALIGNMENT_RIGHT)
 	var line := Look.label(info.line if id in ["repair", "sparks"] else Kit.says(id, next), Look.BODY, Look.SOFT, 700, HORIZONTAL_ALIGNMENT_LEFT)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -106,17 +106,20 @@ func _add(id: String, build: Build) -> void:
 	_panel.add_child(card)
 	_cards.append(card)
 
-## What this could fuse with, naming what the ship already has.
+## What this could combine with, if the ship has it and the player has met
+## fusions. Otherwise nothing: one thing to read is enough.
 func _mix(id: String, build: Build) -> String:
 	if Kit.FUSIONS.has(id):
-		return "%s + %s, one slot" % [Kit.info(Kit.FUSIONS[id].of[0]).name, Kit.info(Kit.FUSIONS[id].of[1]).name]
-	if not Kit.ABILITIES.has(id) or build.fusion_with(id) != "":
+		return "%s and %s become one" % [Kit.info(Kit.FUSIONS[id].of[0]).name, Kit.info(Kit.FUSIONS[id].of[1]).name]
+	if not build.fuses or not Kit.ABILITIES.has(id) or build.fusion_with(id) != "":
 		return ""
-	var free := Kit.neighbours(id).filter(func(n: String): return build.fusion_with(n) == "")
-	var mine := free.filter(func(n: String): return build.level(n) > 0)
-	if not mine.is_empty():
-		return "Fuses with your %s" % " or ".join(mine.map(func(n: String): return Kit.info(n).name))
-	return "Fuses with %s" % " or ".join(free.map(func(n: String): return Kit.info(n).name)) if not free.is_empty() else ""
+	var mine := Kit.neighbours(id).filter(func(n: String): return build.level(n) > 0 and build.fusion_with(n) == "")
+	var names := " or ".join(mine.map(func(n: String): return Kit.info(n).name))
+	if mine.is_empty():
+		return ""
+	if build.level(id) + 1 >= Kit.FUSE_AT and mine.any(func(n: String): return build.level(n) >= Kit.FUSE_AT):
+		return "Ready to combine with %s after this" % names
+	return "Combines with %s once both are level %d" % [names, Kit.FUSE_AT] if mine.size() == 1 else "Combines with %s at level %d" % [names, Kit.FUSE_AT]
 
 func _layout() -> void:
 	var count := _cards.size()
@@ -166,6 +169,7 @@ func _layout_card(card: Button, tile: Control, art: Array[Control], name: Label,
 			size -= 1
 	line.add_theme_font_size_override("font_size", size)
 	mix.visible = show_mix
+	Look.fit(mix, w, 32)
 	var top := (card.size.y - 66.0 - high - (44.0 if show_mix else 0.0)) * 0.5
 	var tag_w := Look.font().get_string_size(tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 8.0
 	ScreenLayout.place(name, Rect2(x, top - 2.0, w - tag_w, 64.0))
