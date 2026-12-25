@@ -92,6 +92,7 @@ func _check_evolve(screen: String) -> void:
 	var first := await _open_game()
 	await create_timer(0.8).timeout
 	await _inspect(screen, "evolve_new")
+	first.evolve.director.clock = 20.0
 	first.evolve._on_level(1)
 	await _inspect(screen, "cards_new")
 	first.evolve.cards.done()
@@ -103,6 +104,12 @@ func _check_evolve(screen: String) -> void:
 	evolve.shop = true
 	evolve.starters.assign(["fan", "drones", "wake"])
 	evolve.sparks = 12345
+	evolve.runs = 6
+	evolve.best_score = 1234567
+	await _open("Settings")
+	current_scene._scroll_a.scroll_vertical = 1400   # down to Evolve's own card on an upright phone
+	current_scene._scroll_a.set_deferred("scroll_vertical", 1400)
+	await _inspect(screen, "settings_evolve")
 	evolve.owned = {"hull": 2, "choice": 1, "look": 3}
 	evolve.depth_open = 20
 	evolve.depth = 12
