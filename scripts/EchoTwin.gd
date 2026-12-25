@@ -28,6 +28,20 @@ func upgrade() -> void:
 	else:
 		_echo.respawn_time = maxf(2.0, _echo.respawn_time * 0.7)
 
+## Set how strong the twin is outright: how hard its shots hit, compared with the
+## ship's, and how long it takes to come back.
+func set_strength(share: float, respawn_time: float) -> void:
+	if _level == 0:
+		upgrade()
+	_echo.share = share
+	_echo.respawn_time = respawn_time
+
+func is_up() -> bool:
+	return _level > 0 and _echo._alive and _echo._vis > 0.95
+
+func at() -> Vector2:
+	return _echo.global_position
+
 func _physics_process(_delta: float) -> void:
 	var p := Player.instance
 	if _level == 0 or p == null or not is_instance_valid(p):
@@ -35,7 +49,7 @@ func _physics_process(_delta: float) -> void:
 	_echo.follow(p)
 
 static func is_boss(n: Node) -> bool:
-	return "max_health" in n and float(n.get("max_health")) >= 1000.0
+	return n.is_in_group("bosses") or n.has_meta("ready_made") or "max_health" in n and float(n.get("max_health")) >= 1000.0
 
 ## The mirror line, drawn in world space down the arena centre.
 class Spine extends Node2D:
@@ -67,6 +81,7 @@ class Spine extends Node2D:
 class Echo extends Node2D:
 	const HIT_RADIUS := 46.0
 	var respawn_time := 6.0
+	var share := 0.8
 	var _alive := true
 	var _respawn := 0.0
 	var _cool := 0.0
@@ -103,7 +118,7 @@ class Echo extends Node2D:
 		_cool -= dt
 		if _cool <= 0.0:
 			_cool = p.fire_period_current()
-			p.fire_volley(global_position, 0.8)
+			p.fire_volley(global_position, share)
 
 	func _shatter(enemy: Node2D) -> void:
 		_alive = false

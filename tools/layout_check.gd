@@ -55,13 +55,53 @@ func _check_screen(screen: String) -> void:
 	game.get_node("PauseMenu").open_menu()
 	await _inspect(screen, "pause")
 	game.get_node("PauseMenu").close_menu()
-	game._upgrade_menu.present(2)
-	await _inspect(screen, "upgrades")
-	game._upgrade_menu.visible = false
-	paused = false
 	root.get_node("GameSession").current_score = 123456
 	game._on_game_over()
 	await _inspect(screen, "game_over")
+	await _check_evolve(screen)
+
+## The Evolve mode's own screens, each with as much on it as there can be.
+func _check_evolve(screen: String) -> void:
+	var evolve := root.get_node("Evolve")
+	var kept := {}
+	for key in ["sparks", "owned", "depth", "depth_open", "starter", "starters", "found", "best_score", "best_sector", "best_depth", "runs"]:
+		kept[key] = evolve.get(key)
+	evolve.sparks = 12345
+	evolve.owned = {"hull": 2, "choice": 1, "look": 3}
+	evolve.depth_open = 20
+	evolve.depth = 12
+	await _open("Hangar")
+	await _inspect(screen, "hangar")
+	for id: String in ["twin", "comet"]:   # long words, and one that is still locked
+		current_scene._read(id)
+		await _inspect(screen, "hangar_" + id)
+	current_scene._show_shop(true)
+	await _inspect(screen, "upgrades")
+	evolve.on = true
+	var game := await _open_game()
+	var run: Node = game.evolve
+	for id: String in ["fan", "fan", "lance", "lance", "lance", "prism", "nova", "twin", "wake", "amplify", "reach", "glass"]:
+		run._gain(id)
+	run.hud.toast("The Warden", "Lightning links your shots into a moving wall", Color.WHITE)
+	await create_timer(0.8).timeout
+	_check_camera(screen, game)
+	await _inspect(screen, "evolve_play")
+	var typed: Array[String] = ["duet", "wake", "tether", "glass"]
+	run.hud.hush()
+	run.cards.present(typed, run.build, 3)
+	await _inspect(screen, "cards_four")
+	typed = ["halo", "comet", "beacon"]
+	run.cards.present(typed, run.build, 1)
+	await _inspect(screen, "cards_three")
+	run.cards.done()
+	run.news.assign(["Depth 13 is open", "New fusion: Stormfront", "You can now start with Echo Twin"])
+	root.get_node("GameSession").current_score = 98765432
+	run.finish()
+	await _inspect(screen, "result")
+	for key in kept:
+		evolve.set(key, kept[key])
+	evolve.on = false
+	evolve.save()
 
 func _open(scene: String) -> Node:
 	change_scene_to_file("res://scenes/%s.tscn" % scene)
@@ -91,8 +131,10 @@ func _inspect(screen: String, state: String) -> void:
 	var top: Node = current_scene
 	if state == "pause":
 		top = current_scene.get_node("PauseMenu")._panel
-	elif state == "upgrades":
-		top = current_scene._upgrade_menu
+	elif state.begins_with("cards"):
+		top = current_scene.evolve.cards
+	elif state.begins_with("result"):
+		top = current_scene.evolve.result
 	for c: Control in _controls(top):
 		var r := _drawn_rect(c)
 		if r.size.x < 1.0:
@@ -111,6 +153,10 @@ func _inspect(screen: String, state: String) -> void:
 		if r.intersects(crease):
 			_fail(where, "%s crosses the crease" % label)
 		for other in found:
+			if c.has_meta("round") and other.node.has_meta("round"):   # corners may cross, circles may not
+				if r.get_center().distance_to(other.rect.get_center()) < (r.size.x + other.rect.size.x) * 0.5:
+					_fail(where, "%s touches %s" % [label, other.label])
+				continue
 			if r.intersects(other.rect) and not other.node.is_ancestor_of(c) and not c.is_ancestor_of(other.node):
 				_fail(where, "%s overlaps %s" % [label, other.label])
 		found.append({"rect": r, "label": label, "node": c})

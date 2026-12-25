@@ -104,6 +104,13 @@ func paint(from: Vector2, to: Vector2, radius: float) -> void:
 			if d < 1.0:
 				_paint[i] = maxf(_paint[i], pow(1.0 - d * d, 1.5))
 
+## How much of the ship's colour a place still holds: 1 at the ship, 0 when cold.
+func heat_at(world_pos: Vector2) -> float:
+	var at := ((to_local(world_pos) - _origin) / spacing).round()
+	if at.x < 0.0 or at.y < 0.0 or at.x >= cols or at.y >= rows:
+		return 0.0
+	return _paint[_idx(int(at.x), int(at.y))]
+
 ## One step of the net. Points along the wall are fastened to it. The arrays are
 ## held in locals and written in one pass, because this is the busiest loop in
 ## the game.

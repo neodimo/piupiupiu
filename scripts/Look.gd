@@ -47,6 +47,12 @@ static func label(text: String, size: int, color := INK, weight := 700, align :=
 	style(l, size, color, weight)
 	return l
 
+## Set a one-line label as large as fits in `width`, up to `size`.
+static func fit(l: Label, width: float, size: int, least := 22) -> void:
+	while size > least and font().get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		size -= 1
+	l.add_theme_font_size_override("font_size", size)
+
 static func icon(name: String, tint := INK) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = load("res://art/neon/icon_%s.png" % name)
@@ -88,7 +94,11 @@ static func pill(caption: String, icon_name: String, action: Callable, main := f
 	b.resized.connect(func():
 		var s := minf(84.0, b.size.y - 28.0)
 		ScreenLayout.place(i, Rect2(34.0, (b.size.y - s) * 0.5, s, s))
-		ScreenLayout.place(l, Rect2(110.0, 0.0, b.size.x - 220.0, b.size.y)))
+		# Centred on the button if the words fit there, or else beside the icon.
+		var wide := font().get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, BUTTON).x > b.size.x - 230.0
+		var room := Rect2(118.0, 0.0, b.size.x - 118.0 - 36.0, b.size.y) if wide else Rect2(110.0, 0.0, b.size.x - 220.0, b.size.y)
+		fit(l, room.size.x, BUTTON)
+		ScreenLayout.place(l, room))
 	return b
 
 static func fill(c: Control, inset := 0.0) -> void:

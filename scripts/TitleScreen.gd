@@ -1,62 +1,77 @@
 extends Node2D
 ## Title screen — the game runs as a softened demo behind the "piu piu piu"
-## neon handwriting. Tap anywhere (except the settings button) to play.
+## neon handwriting. Two ways to play: Arcade, the tight score chase, and Evolve,
+## where the ship keeps growing.
 
 var _logo_rest: Rect2
 var _t := 0.0
-var _play: Button
+var _modes: Array[Button] = []
 var _settings: Button
 var _version: Label
 
 func _ready() -> void:
+	Evolve.on = false
 	# spin up the background demo BEFORE it enters the tree so its _ready sees demo mode
 	Main.demo_mode = true
 	var demo: Node = load("res://scenes/Main.tscn").instantiate()
 	add_child(demo)
 	move_child(demo, 0)   # keep it underneath the blur + UI
 
-	_play = Look.button(Glass.frost(200.0, Glass.MAIN), _start)
-	$UI.add_child(_play)
-	var arrow := Look.icon("play")
-	_play.add_child(arrow)
-	var words := Look.label("Tap to play", 60)
-	_play.add_child(words)
-	_play.resized.connect(func():
-		ScreenLayout.place(arrow, Rect2(36.0, (_play.size.y - 92.0) * 0.5, 92.0, 92.0))
-		ScreenLayout.place(words, Rect2(120.0, 0.0, _play.size.x - 156.0, _play.size.y)))
+	var arcade := "Best  %s" % Look.commas(GameSession.high_score) if GameSession.high_score > 0 else "Pure score, one life"
+	var evolve := "Depth %d, best  %s" % [Evolve.best_depth, Look.commas(Evolve.best_score)] if Evolve.best_score > 0 else "Build your ship, come back stronger"
+	_mode("Arcade", arcade, "play", _start)
+	_mode("Evolve", evolve, "fusion", func(): get_tree().change_scene_to_file("res://scenes/Hangar.tscn"))
 	_settings = Look.button(Glass.frost(200.0), _open_settings)
 	_settings.tooltip_text = "Settings"
 	$UI.add_child(_settings)
 	var sliders := Look.icon("gear")
 	_settings.add_child(sliders)
-	Look.fill(sliders, 34.0)
+	Look.fill(sliders, 26.0)
 	_version = Look.label("v%s" % ProjectSettings.get_setting("application/config/version"), 26, Color(Look.SOFT, 0.6), 700, HORIZONTAL_ALIGNMENT_RIGHT)
 	$UI.add_child(_version)
 
 	_layout()
 	ScreenLayout.changed.connect(_layout)
 
+func _mode(caption: String, line: String, icon: String, action: Callable) -> void:
+	var b := Look.button(Glass.frost(200.0, Glass.MAIN), action)
+	$UI.add_child(b)
+	var i := Look.icon(icon)
+	var name := Look.label(caption, 60, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
+	var words := Look.label(line, 32, Look.SOFT, 700, HORIZONTAL_ALIGNMENT_LEFT)
+	for c: Control in [i, name, words]:
+		b.add_child(c)
+	b.resized.connect(func():
+		var s := b.size
+		Look.fit(words, s.x - 210.0, 32)
+		ScreenLayout.place(i, Rect2(40.0, (s.y - 96.0) * 0.5, 96.0, 96.0))
+		ScreenLayout.place(name, Rect2(160.0, s.y * 0.5 - 68.0, s.x - 200.0, 76.0))
+		ScreenLayout.place(words, Rect2(160.0, s.y * 0.5 + 8.0, s.x - 200.0, 46.0)))
+	_modes.append(b)
+
 ## Logo above the buttons on an upright phone; otherwise logo in one half and
 ## buttons in the other, so an opened iPhone Duo's crease falls between them.
 func _layout() -> void:
 	const TALL := 168.0
 	const GAP := 28.0
-	const WIDTH := 520.0 + GAP + TALL
+	const WIDTH := 780.0
+	const HIGH := TALL * 2.0 + GAP
 	var safe: Rect2 = ScreenLayout.safe
 	var logo := safe
-	var row: Rect2
+	var box: Rect2
 	if ScreenLayout.split:
 		logo = ScreenLayout.info
-		row = ScreenLayout.centered(ScreenLayout.actions, Vector2(WIDTH, TALL))
+		box = ScreenLayout.centered(ScreenLayout.actions, Vector2(WIDTH, HIGH))
 	else:
-		row = Rect2(safe.get_center().x - WIDTH * 0.5, safe.end.y - TALL - 130.0, WIDTH, TALL)
+		box = Rect2(safe.get_center().x - WIDTH * 0.5, safe.end.y - HIGH - 110.0, WIDTH, HIGH)
 		logo.position.y += 60.0
-		logo.size.y = row.position.y - 60.0 - logo.position.y
+		logo.size.y = box.position.y - 40.0 - logo.position.y
 	_logo_rest = logo.grow_individual(-30.0, -13.0, -30.0, -13.0)
 	ScreenLayout.place($UI/Logo, _logo_rest)
 	$UI/Logo.pivot_offset = _logo_rest.size * 0.5
-	ScreenLayout.place(_play, Rect2(row.position, Vector2(row.size.x - GAP - TALL, TALL)))
-	ScreenLayout.place(_settings, Rect2(row.end.x - TALL, row.position.y, TALL, TALL))
+	for i in 2:
+		ScreenLayout.place(_modes[i], Rect2(box.position + Vector2(0, i * (TALL + GAP)), Vector2(box.size.x, TALL)))
+	ScreenLayout.place(_settings, Hud.button_rect())
 	ScreenLayout.place(_version, Rect2(safe.end.x - 230.0, safe.end.y - 56.0, 190.0, 40.0))
 
 ## Animated logo: gentle bob + breathing pulse around wherever it was placed.
@@ -68,17 +83,6 @@ func _process(delta: float) -> void:
 func _open_settings() -> void:
 	Main.demo_mode = false
 	get_tree().change_scene_to_file("res://scenes/Settings.tscn")
-
-func _unhandled_input(event: InputEvent) -> void:
-	var go := false
-	if event is InputEventScreenTouch and event.pressed:
-		go = true
-	elif event is InputEventMouseButton and event.pressed:
-		go = true
-	elif event is InputEventKey and event.pressed:
-		go = true
-	if go:
-		_start()
 
 func _start() -> void:
 	Main.demo_mode = false

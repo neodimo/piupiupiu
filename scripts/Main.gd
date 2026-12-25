@@ -9,8 +9,16 @@ static var demo_mode: bool = false
 
 var _hud: Hud
 var _bgm: AudioStreamPlayer
-var _upgrade_menu: UpgradeMenu
 var _echo: EchoTwin
+## The Evolve run in progress, or null in Arcade.
+var evolve: EvolveRun
+
+## What the gun gains at each Arcade level, in order. No cards and no stopping:
+## every run grows the same way, so scores compare and the flow is never broken.
+const ARCADE_STEPS := [
+	["spread", "Twin shot"], ["overcharge", "Faster fire"], ["pierce", "Shots punch through"], ["spread", "Triple shot"],
+	["overcharge", "Faster fire"], ["amplify", "Harder hits"], ["spread", "Four shots"], ["pierce", "Shots punch deeper"], ["overcharge", "Faster fire"], ["amplify", "Harder hits"],
+]
 
 ## Before any child wakes up: they all read the arena's size.
 func _enter_tree() -> void:
@@ -30,13 +38,14 @@ func _ready() -> void:
 	var apron := ArenaApron.new()
 	apron.z_index = -1
 	add_child(apron)
-	_upgrade_menu = UpgradeMenu.new()
-	add_child(_upgrade_menu)
-	_upgrade_menu.chosen.connect(_on_upgrade_chosen)
 	if demo_mode:
 		$HUD.visible = false
 	else:
 		_start_music()
+		if Evolve.on:
+			evolve = EvolveRun.new()
+			add_child(evolve)
+			evolve.start(self, _echo)
 	if OS.has_environment("PIU_CAPTURE"):
 		_capture_after(float(OS.get_environment("PIU_CAPTURE")))
 
@@ -73,31 +82,47 @@ func _capture_after(secs: float) -> void:
 	get_tree().quit()
 
 func _on_leveled_up(lv: int) -> void:
-	if not demo_mode and _upgrade_menu:
-		_upgrade_menu.present(lv)
-
-func _on_upgrade_chosen(kind: String) -> void:
-	if kind == "echo":
-		_echo.upgrade()
+	if demo_mode or evolve != null:
 		return
-	var player := get_node_or_null("Player") as Player
-	if player:
-		player.apply_upgrade(kind)
+	var i := lv - 1
+	if i >= ARCADE_STEPS.size():
+		return
+	($Player as Player).apply_upgrade(ARCADE_STEPS[i][0])
+	_hud.flash(ARCADE_STEPS[i][1])
 
 func _on_game_over() -> void:
 	if _bgm:
 		var t := create_tween()
 		t.tween_property(_bgm, "volume_db", -40.0, 1.2)
 		t.tween_callback(_bgm.stop)
+	if evolve != null:
+		Settings.buzz(120)
+		evolve.finish()
+		return
 	_hud.show_result(GameSession.current_score, GameSession.high_score)
 	Settings.buzz(120)
 	get_tree().create_timer(3.0).timeout.connect(func(): get_tree().reload_current_scene())
+
+static var _bursts: Array[int] = []
+static var _popups: Array[int] = []
+static var _bits: Array[int] = []
+
+## Notes one more of something and says how much room is left for it: 1 when
+## things are quiet, 0 once `most` have come in the last quarter of a second.
+static func _room(recent: Array[int], most: int) -> float:
+	var now := Time.get_ticks_msec()
+	while not recent.is_empty() and now - recent[0] > 250:
+		recent.pop_front()
+	if recent.size() >= most:
+		return 0.0
+	recent.append(now)
+	return 1.0 - float(recent.size() - 1) / most
 
 ## Floating "+N" score popup that rushes toward the camera — mirrors
 ## PopupScoreMovement.cs (which moved the text toward Camera.main). It punches
 ## in small, scales up dramatically while rising, then recedes and fades.
 static func spawn_score_popup(pos: Vector2, points: int, color: Color = Color(1.6, 1.8, 1.0)) -> void:
-	if instance == null:
+	if instance == null or instance.evolve != null and _room(_popups, 5) <= 0.0:
 		return
 	var lbl := Label.new()
 	lbl.text = "+%d" % points
@@ -125,6 +150,14 @@ static func spawn_score_popup(pos: Vector2, points: int, color: Color = Color(1.
 static func spawn_death_vfx(pos: Vector2, color: Color = Color(0.5, 0.9, 1.0), big: bool = false) -> void:
 	if instance == null:
 		return
+	# In Evolve dozens can go out together. Each burst gets smaller and dimmer the
+	# more there are, so the enemies behind them stay in sight.
+	var room := 1.0
+	if instance.evolve != null:
+		room = _room(_bursts, 10)
+		if room <= 0.0:
+			return
+		color = Color(color.r, color.g, color.b) * lerpf(0.55, 0.9, room)
 	var p := CPUParticles2D.new()
 	instance.add_child(p)
 	p.global_position = pos
@@ -133,7 +166,7 @@ static func spawn_death_vfx(pos: Vector2, color: Color = Color(0.5, 0.9, 1.0), b
 	p.emitting = true
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.amount = 26 if big else 18
+	p.amount = maxi(4, roundi((26 if big else 18) * room * (0.7 if instance.evolve != null else 1.0)))
 	p.lifetime = 0.6 if big else 0.45
 	p.initial_velocity_min = 300.0
 	p.initial_velocity_max = 1700.0 if big else 1300.0
@@ -155,7 +188,7 @@ static func spawn_death_vfx(pos: Vector2, color: Color = Color(0.5, 0.9, 1.0), b
 
 ## Emit N collectible multiplier bits from a dead enemy (Enemy.cs EmitMultipliers()).
 static func spawn_mult_bits(pos: Vector2, count_min: int = 1, count_max: int = 5) -> void:
-	if instance == null:
+	if instance == null or instance.evolve != null and count_max < 4 and _room(_bits, 4) <= 0.0:
 		return
 	var count := randi_range(count_min, count_max)
 	for i in count:

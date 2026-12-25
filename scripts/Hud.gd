@@ -17,6 +17,7 @@ var _pill: Control
 var _chip: Control
 var _badge: Control
 var _bar: Control
+var _flash: Label
 var _over: Control
 var _over_title: Label
 var _over_score: Label
@@ -59,6 +60,12 @@ func _ready() -> void:
 	_version = Look.label("v%s" % ProjectSettings.get_setting("application/config/version"), 26, Color(Look.SOFT, 0.6), 700, HORIZONTAL_ALIGNMENT_RIGHT)
 	add_child(_version)
 
+	_flash = Look.label("", 52, Look.BLUE.lightened(0.45))
+	_flash.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.16, 0.85))
+	_flash.add_theme_constant_override("outline_size", 14)
+	_flash.modulate.a = 0.0
+	add_child(_flash)
+
 	_over = Look.box(Glass.frost(Look.PANEL))
 	_over.visible = false
 	add_child(_over)
@@ -92,6 +99,14 @@ func _on_exp(current: int, required: int, level: int) -> void:
 	_level.text = "Level %d" % level
 	_bar.queue_redraw()
 
+## A few words under the top row that come and go without stopping the game.
+func flash(words: String) -> void:
+	_flash.text = words
+	var t := _flash.create_tween()
+	t.tween_property(_flash, "modulate:a", 1.0, 0.1)
+	t.tween_interval(1.1)
+	t.tween_property(_flash, "modulate:a", 0.0, 0.35)
+
 func show_result(score: int, best: int) -> void:
 	_over_score.text = Look.commas(score)
 	var record := score >= best
@@ -124,6 +139,7 @@ func _layout() -> void:
 	ScreenLayout.place(_bar, Rect2(safe.position.x + 34.0, safe.end.y - 44.0, safe.size.x - 68.0, 24.0))
 	ScreenLayout.place(_fps, Rect2(safe.position.x + 40.0, safe.end.y - 92.0, 190.0, 40.0))
 	ScreenLayout.place(_version, Rect2(safe.end.x - 230.0, safe.end.y - 92.0, 190.0, 40.0))
+	ScreenLayout.place(_flash, Rect2(ScreenLayout.info.position.x, maxf(b.end.y + 40.0, ScreenLayout.info.position.y), ScreenLayout.info.size.x, 80.0))
 	var over: Rect2 = ScreenLayout.centered(ScreenLayout.info, Vector2(720.0, 440.0))
 	ScreenLayout.place(_over, over)
 	ScreenLayout.place(_over_title, Rect2(0.0, 44.0, over.size.x, 84.0))

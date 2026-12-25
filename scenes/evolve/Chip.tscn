@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/evolve/Chip.gd" id="1"]
+
+[sub_resource type="CircleShape2D" id="c1"]
+radius = 34.0
+
+[node name="Chip" type="Area2D"]
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("1")
+metadata/r = 34.0
+max_health = 30.0
+points = 5
+art = "chip"
+art_size = 0.6
+tint = Color(1.9, 1.05, 0.5, 1)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+
+[node name="Col" type="CollisionShape2D" parent="."]
+shape = SubResource("c1")

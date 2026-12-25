@@ -30,6 +30,9 @@ var _drone_ring: Node2D
 var _projectile_damage: float = 50.0
 var _projectile_pierce: int = 0
 var _trail: PlayerTrail
+## Set in an Evolve run: it does the shooting, and takes the hits.
+var arsenal: Arsenal
+var _heading := Vector2.UP
 var _pace: float = 0.0   # how fast the ship is going, 0 to 1, evened out
 
 func _ready() -> void:
@@ -128,6 +131,7 @@ func _physics_process(delta: float) -> void:
 	global_position = Arena.keep_in(global_position)
 	var moved := global_position.distance_to(prev)
 	if moved > 0.5:
+		_heading = (global_position - prev) / moved
 		var grid := get_tree().get_first_node_in_group("spring_grid")
 		if grid != null and grid.has_method("disturb"):
 			grid.disturb(global_position, moved * Settings.player_distortion, clampf(45.0 + Settings.player_distortion * 2.2, 55.0, 125.0))
@@ -136,7 +140,7 @@ func _physics_process(delta: float) -> void:
 
 	_fire_cooldown -= delta
 	if _fire_cooldown <= 0.0:
-		_fire_cooldown = _cur_fire_period
+		_fire_cooldown = fire_period_current()
 		_fire()
 	queue_redraw()   # targeting line
 
@@ -146,7 +150,7 @@ func _paint_grid(from: Vector2, pace: float) -> void:
 	_pace = lerpf(_pace, minf(pace, 1.0), 0.25)
 	var grid := get_tree().get_first_node_in_group("spring_grid") as Node2D
 	if grid != null:
-		grid.paint(from, global_position, lerpf(130.0, 270.0, _pace))
+		grid.paint(from, global_position, lerpf(130.0, 270.0, _pace) * (arsenal.paint_width() if arsenal != null else 1.0))
 
 ## Faint targeting line to the nearest enemy (Unity DrawLineToClosestEnemy).
 func _draw() -> void:
@@ -179,11 +183,21 @@ func is_alive() -> bool:
 	return _alive
 
 func fire_period_current() -> float:
-	return _cur_fire_period
+	return arsenal.fire_period if arsenal != null else _cur_fire_period
+
+## How fast the ship is going, 0 to 1, and which way it last went.
+func pace() -> float:
+	return _pace
+
+func heading() -> Vector2:
+	return _heading
 
 ## One volley from `origin`, aimed at the enemy nearest that origin. Shared by
 ## the ship and the Echo twin (which fires without drones).
 func fire_volley(origin: Vector2, damage_scale: float = 1.0, with_drones: bool = false) -> void:
+	if arsenal != null:
+		arsenal.volley(origin, damage_scale)
+		return
 	if projectile_scene == null:
 		return
 	var enemy := _nearest_enemy_to(origin)
@@ -243,6 +257,8 @@ func hit() -> void:
 		return
 	if Settings.god_mode:
 		return   # invulnerable for testing mechanics
+	if arsenal != null and arsenal.soak():
+		return
 	_alive = false
 	Settings.buzz(150)
 	died.emit()

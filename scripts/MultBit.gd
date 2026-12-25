@@ -6,6 +6,9 @@ class_name MultBit
 ## bumps the run multiplier. Uncollected bits fade out after a few seconds.
 ## Drawn as a small glowing bead (HDR-boosted so it blooms).
 
+## Evolve: how much further away bits are drawn in.
+static var pull := 1.0
+
 @export var homing_speed_min: float = 1700.0
 @export var homing_speed_max: float = 2100.0
 @export var accel: float = 260.0
@@ -42,7 +45,7 @@ func _physics_process(delta: float) -> void:
 		if dist <= collect_range:
 			_collect()
 			return
-		if dist <= pickup_range:
+		if dist <= pickup_range * pull:
 			# accelerate homing pull, like Multiplier.cs GoToPlayer()
 			if _actual_speed < _rand_speed:
 				_actual_speed += accel

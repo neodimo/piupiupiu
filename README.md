@@ -10,7 +10,7 @@ One-finger neon arena survivor (Geometry Wars-flavored). **Now a Godot 4 rewrite
 Open the folder in Godot, or: `godot4 res://scenes/Main.tscn`
 
 ## Current slice
-Player drag-move + auto-fire at nearest enemy, homing enemies, ramping wave spawner, score/multiplier, and a native mass-spring "vector grid" background (SpringGrid.gd) rebuilt from the Unity VectorGrid asset. Art (player/enemy sprite sheets, music) reused from the Unity build.
+Player drag-move + auto-fire at nearest enemy, homing enemies, ramping wave spawner, score/multiplier, a second mode where the ship is built during the run, and a native mass-spring "vector grid" background (SpringGrid.gd) rebuilt from the Unity VectorGrid asset. Art (player/enemy sprite sheets, music) reused from the Unity build.
 
 
 ## The field and its enemies
@@ -21,6 +21,32 @@ A run is a string of waves: a build-up that trickles in anywhere on the field, f
 `Player.gd` holds the steering: a stick that starts wherever the thumb lands, reaches full speed 26 points out, follows a thumb that goes further, and has no smoothing.
 
 The ship paints the net it flies through (`SpringGrid.paint`). `paint_time`, `paint_sheet` and `paint_colors` set how long, how strong and which colours.
+
+## Two modes
+The title offers **Arcade** and **Evolve**.
+
+* **Arcade** is the tight one: one life, no menus, and the same rules every time. `Main.ARCADE_STEPS` is what the gun gains at each level, always in the same order, so scores compare.
+* **Evolve** lets the player build a ship. A run is six sectors of about a minute (`scripts/evolve/Director.gd`), then no upper limit. Levels bring cards; three hits end it. Sparks earned on the way buy lasting upgrades in the Hangar, and clearing the sixth sector opens the next Depth.
+
+Everything Evolve lives in `scripts/evolve/`:
+
+| File | What it holds |
+| --- | --- |
+| `Kit.gd` | every ability, fusion, core, Hangar upgrade and Depth, with their words and prices |
+| `Build.gd` | what a ship has in this run, and which cards come next |
+| `Arsenal.gd` | what the abilities do and how they look; the damage numbers are here |
+| `Director.gd` | sectors, set pieces, golden enemies, bosses, and how hard it all gets |
+| `Evolve.gd` | the autoload that saves what lasts, in `user://evolve.cfg` with a backup beside it. Arcade's best score and the settings are separate files that it never writes |
+
+The twelve abilities sit on a wheel, in the order of `Kit.ABILITIES`. Each can fuse with either neighbour once both are at level 3, and only once, so a new ability means two new fusions.
+
+Checks:
+
+```
+godot --headless --path . -s tools/evolve_check.gd                 # rules, saving, whole runs
+PIU_RELAUNCH=1 godot --headless --path . -s tools/evolve_check.gd  # what a second launch finds
+PIU_WANT=halo,drones godot --headless --fixed-fps 60 --path . -s tools/evolve_sim.gd   # a pilot plays, for balance
+```
 
 ## Look
 "Midnight neon": rounded frosted-glass panels over a glowing net. `scripts/Look.gd` holds the colours, type sizes and controls, and `scripts/Glass.gd` with `art/glass.gdshader` makes the frosted panels, so new screens should be built from those two. The glass caps how bright the picture behind it may get (`cap`), which keeps text at 5:1 contrast or better even over pure white. Put panels that show together on one CanvasLayer: the engine copies the screen once per layer that has glass.

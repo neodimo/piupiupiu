@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/evolve/Knot.gd" id="1"]
+
+[sub_resource type="CircleShape2D" id="c1"]
+radius = 44.0
+
+[node name="Knot" type="Area2D"]
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("1")
+metadata/r = 46.0
+max_health = 700.0
+points = 60
+lesson = 3
+art = "geode"
+art_size = 0.58
+art_spin = 3.0
+tint = Color(2.2, 1.1, 0.5, 1)
+bits = 3
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+
+[node name="Col" type="CollisionShape2D" parent="."]
+shape = SubResource("c1")
