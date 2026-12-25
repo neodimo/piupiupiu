@@ -194,8 +194,11 @@ func _first_run() -> void:
 	run.cards.chosen.emit(run.cards._cards[0].get_meta("id"))
 	run.director.clock = Director.LENGTH + 1.0
 	await _wait(0.2)
-	_is(run.director.sector == 2 and Evolve.opened == 1 and run.build.fresh_first == "seekers", "clearing a sector opened nothing")
-	GameSession.add_points(10, 80)
+	_is(run.director.sector == 2 and Evolve.opened == 1, "clearing a sector opened nothing")
+	# The ship may have levelled up by itself by now, and then the cards are out.
+	if not run.cards.visible:
+		_is(run.build.fresh_first == "seekers", "what opened does not wait for the next cards")
+		GameSession.add_points(10, 80)
 	_is(run.cards.visible and run.cards._cards.size() == 3 and run.cards._cards.any(func(c): return c.get_meta("id") == "seekers"), "what opened is not on the next cards")
 	run.cards.chosen.emit("seekers")
 	for k in 2:
