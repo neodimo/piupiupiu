@@ -73,14 +73,16 @@ func present(offers: Array[String], build: Build, swaps: int) -> void:
 	_swap.resized.emit()
 	_opened = Time.get_ticks_msec()
 	visible = true
-	Main.instance.dim(Look.DIM)
+	if Main.instance != null:
+		Main.instance.dim(Look.DIM)
 	get_tree().paused = true
 	_layout()
 
 func done() -> void:
 	visible = false
-	Main.instance.dim(0.0)
-	Main.instance.show_display(true)
+	if Main.instance != null:
+		Main.instance.dim(0.0)
+		Main.instance.show_display(true)
 	get_tree().paused = false
 
 func _add(id: String, build: Build) -> void:
@@ -176,7 +178,8 @@ func _layout() -> void:
 		above = pane.position.y + 16.0
 		below = pane.end.y - 16.0
 		tall = minf(CARD, (below - above - gaps) / count)
-	Main.instance.show_display(room)
+	if Main.instance != null:
+		Main.instance.show_display(room)
 	var w := minf(1000.0, pane.size.x - 40.0)
 	var x := pane.get_center().x - w * 0.5
 	if ScreenLayout.split and ScreenLayout.view.x > ScreenLayout.view.y:

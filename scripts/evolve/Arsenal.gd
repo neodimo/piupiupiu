@@ -28,7 +28,7 @@ class Shot:
 	var damage := 50.0
 	var pierce := 0
 	var life := 1.1
-	var long := 22.0
+	var long := 31.0
 	var tint := Color(0.75, 1.5, 2.2)
 	var splits := false
 	var gone := false
@@ -184,7 +184,7 @@ func _act(id: String) -> void:
 ## Without Wake the ship's colour stays a thin glow, or it would hide the shots.
 func paint_width() -> float:
 	var wake := build.level("wake")
-	return 0.62 if wake == 0 else (1.0 + 0.06 * wake) * sqrt(reach) * (1.55 if burning() and build.has("sunstreak") else 1.0)
+	return 0.5 if wake == 0 else (1.0 + 0.06 * wake) * sqrt(reach) * (1.55 if burning() and build.has("sunstreak") else 1.0)
 
 func burning() -> bool:
 	return _lit > 0.0
@@ -396,7 +396,7 @@ func volley(from: Vector2, share := 1.0) -> void:
 		s.dir = ahead.rotated((i - (count - 1) * 0.5) * 0.13)
 		s.damage = 50.0 * share * (1.0 + 0.10 * lance) * FAN_SHARE[count - 1]
 		s.pierce = maxi([0, 1, 2, 3, 4, 5][lance], 2 if build.has("stormfront") else 0)
-		s.long = 24.0 + 11.0 * lance
+		s.long = 33.0 + 11.0 * lance
 		if lance > 0:
 			s.speed = 3000.0
 			s.tint = Color(0.55, 1.65, 1.75)
@@ -949,8 +949,8 @@ class Front extends Node2D:
 		# the net, the sparks and everything else that is lit.
 		if not pts.is_empty():
 			draw_multiline(pts, Color(0.0, 0.0, 0.03, 0.62), 21.0)
-			draw_multiline_colors(pts, tones, 12.0, true)
-			draw_multiline(pts, Color(2.6, 2.6, 2.6), 4.5, true)
+			draw_multiline_colors(pts, tones, 11.0, true)
+			draw_multiline(pts, Color(1.5, 1.5, 1.5), 3.5, true)
 		pts = PackedVector2Array()
 		tones = PackedColorArray()
 		for w in a._walls:

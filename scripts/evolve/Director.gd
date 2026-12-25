@@ -258,19 +258,19 @@ class Gild extends Node2D:
 	func _ready() -> void:
 		if what != "":
 			_badge = Gift.of(what)
-			_badge.position = Vector2(0, -92)
+			_badge.position = Vector2(0, -100)
 			add_child(_badge)
 
 	func _process(delta: float) -> void:
 		_turn += delta * 2.2
 		if _badge:   # upright, whatever the enemy does
 			_badge.global_rotation = 0.0
-			_badge.global_position = global_position + Vector2(0, -128)
+			_badge.global_position = global_position + Vector2(0, -168)
 		queue_redraw()
 
 	func _draw() -> void:
-		draw_circle(Vector2.ZERO, 56.0, Color(1.6, 1.0, 0.2, 0.14), true, -1.0, true)
+		draw_circle(Vector2.ZERO, 56.0, Color(0.9, 0.6, 0.15, 0.10), true, -1.0, true)
 		for k in 4:
 			var from := _turn + TAU * k / 4.0
-			draw_arc(Vector2.ZERO, 58.0, from, from + 1.05, 12, Color(2.3, 1.6, 0.55), 5.0, true)
-			draw_circle(Vector2.from_angle(from + 1.31) * 58.0, 5.0, Color(2.4, 1.9, 0.9), true, -1.0, true)
+			draw_arc(Vector2.ZERO, 58.0, from, from + 1.05, 12, Color(1.4, 1.0, 0.35), 5.0, true)
+			draw_circle(Vector2.from_angle(from + 1.31) * 58.0, 5.0, Color(1.5, 1.2, 0.6), true, -1.0, true)

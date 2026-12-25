@@ -38,6 +38,7 @@ func _ready() -> void:
 	_finger = Finger.new()
 	_finger.opening = self
 	run.hud.add_child(_finger)
+	run.cards.visibility_changed.connect(_finger.lift)
 	get_parent().child_entered_tree.connect(_name_it)
 	_lay_bits.call_deferred()
 
@@ -46,7 +47,7 @@ func ship_at() -> Vector2:
 
 ## 0 while the player steers, up to 1 while the ship has been left alone.
 func lost() -> float:
-	return smoothstep(0.7 if _step == 0 and _flown < 40.0 else 3.5, 4.5 if _step > 0 or _flown > 40.0 else 1.3, _idle) if _step < 3 else 0.0
+	return smoothstep(0.7 if _step == 0 and _flown < 40.0 else 3.5, 4.5 if _step > 0 or _flown > 40.0 else 1.3, _idle) if _step < 3 and not run.cards.visible else 0.0
 
 func _next() -> void:
 	_step += 1
@@ -156,6 +157,11 @@ class Finger extends Control:
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	## The game stands still while the cards are out, and this with it.
+	func lift() -> void:
+		_a = 0.0
+		queue_redraw()
 
 	func _process(delta: float) -> void:
 		_t = fmod(_t + delta, LOOP)

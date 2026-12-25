@@ -39,17 +39,26 @@ static func of(what: String, had := 0, brings := 1) -> Demo:
 	d.next = brings
 	return d
 
+const ROUND := 44.0
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	clip_contents = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var window := ShaderMaterial.new()
+	window.shader = preload("res://art/window.gdshader")
+	material = window
 	_tone = _color()
 	# Cards side by side should not all beat at once.
 	_clock = randf() * 0.3
 
 func _process(delta: float) -> void:
 	_clock += delta
+	var to_px := get_viewport().get_final_transform() * get_global_transform_with_canvas()
+	var px := to_px * Rect2(Vector2.ZERO, size)
+	(material as ShaderMaterial).set_shader_parameter("box", Vector4(px.position.x, px.position.y, px.size.x, px.size.y))
+	(material as ShaderMaterial).set_shader_parameter("radius", minf(ROUND, size.y * 0.3) * to_px.get_scale().x)
 	queue_redraw()
 
 ## The level on show right now, for the dots beside the scene.

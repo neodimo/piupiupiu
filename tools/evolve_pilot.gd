@@ -35,6 +35,7 @@ func _go() -> void:
 				evolve._blank()
 			_want = ["fan"]
 		else:
+			evolve.taught = true
 			evolve.opened = Kit.OPENS.size()
 			evolve.shop = true
 			evolve.owned = {}

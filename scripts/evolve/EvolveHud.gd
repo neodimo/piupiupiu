@@ -31,6 +31,8 @@ func _ready() -> void:
 	_row = Look.box()
 	add_child(_row)
 	_track = Track.new()
+	_track.add_child(Glass.frost(60.0))
+	_track.pad = 24.0
 	_track.director = run.director
 	add_child(_track)
 	_title = Look.label("", 92)
@@ -48,7 +50,7 @@ func _layout() -> void:
 	var b := Hud.button_rect()
 	var safe: Rect2 = ScreenLayout.safe
 	ScreenLayout.place(_row, Rect2(safe.position.x + 60.0, b.end.y + 32.0, 660.0, ICON))
-	ScreenLayout.place(_track, Rect2(b.position.x - 24.0 - 250.0, b.position.y, 250.0, b.size.y))
+	ScreenLayout.place(_track, Rect2(b.position.x - 20.0 - 330.0, b.position.y, 330.0, b.size.y))
 	var pane: Rect2 = ScreenLayout.info
 	var top := maxf(b.end.y + 160.0, pane.position.y + 40.0)
 	ScreenLayout.place(_title, Rect2(pane.position.x, top, pane.size.x, 116.0))
@@ -211,15 +213,18 @@ func _place_stage() -> void:
 ## up round its rim, and light runs along when the next begins.
 class Track extends Control:
 	var director: Director
+	var pad := 0.0
+	var _dots := Control.new()
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_dots)
+		_dots.draw.connect(func(): paint(_dots, director.sector, clampf(director.clock / Director.LENGTH, 0.0, 1.0)))
 
 	func _process(_delta: float) -> void:
-		queue_redraw()
-
-	func _draw() -> void:
-		paint(self, director.sector, clampf(director.clock / Director.LENGTH, 0.0, 1.0))
+		ScreenLayout.place(_dots, Rect2(pad, 0.0, size.x - pad * 2.0, size.y))
+		_dots.queue_redraw()
 
 	## `at` is the sector that is being flown and `part` how much of it is done.
 	static func paint(on: Control, at: int, part: float) -> void:
@@ -228,18 +233,19 @@ class Track extends Control:
 		for k in Director.SECTORS:
 			var p := Vector2(step * (k + 0.5), on.size.y * 0.5)
 			var boss := (k + 1) % 3 == 0
-			var r := step * (0.30 if boss else 0.20)
+			var r := step * (0.30 if boss else 0.22)
 			if k > 0:
-				on.draw_line(p - Vector2(step * 0.62, 0), p - Vector2(step * 0.38, 0), Color(1, 1, 1, 0.35), 3.0, true)
+				on.draw_line(p - Vector2(step * 0.62, 0), p - Vector2(step * 0.38, 0), Color(1, 1, 1, 0.5), 4.0, true)
 			var done := k + 1 < at
 			on.draw_circle(p, r + 5.0, Color(0.02, 0.01, 0.07, 0.6), true, -1.0, true)
-			on.draw_circle(p, r, Look.BLUE.lightened(0.45) if done else Color(1, 1, 1, 0.20), true, -1.0, true)
+			on.draw_circle(p, r, Look.BLUE.lightened(0.45) if done else Color.WHITE if k + 1 == at else Color(0.42, 0.40, 0.60), true, -1.0, true)
 			if boss:   # horns, so it is not just a bigger dot
 				for side: float in [-1.0, 1.0]:
-					on.draw_line(p + Vector2(side * r * 0.55, -r * 0.8), p + Vector2(side * r * 1.05, -r * 1.7), Look.PINK.lightened(0.3), 5.0, true)
-				on.draw_arc(p, r, 0.0, TAU, 24, Look.PINK.lightened(0.3), 3.0, true)
+					on.draw_line(p + Vector2(side * r * 0.55, -r * 0.8), p + Vector2(side * r * 1.1, -r * 1.75), Look.PINK.lightened(0.45), 6.0, true)
+				on.draw_arc(p, r, 0.0, TAU, 24, Look.PINK.lightened(0.45), 4.0, true)
 			if k + 1 == at:
-				on.draw_arc(p, r + 5.0, -PI * 0.5, -PI * 0.5 + TAU * maxf(part, 0.04), 28, Color.WHITE, 5.0, true)
+				on.draw_arc(p, r + 8.0, 0.0, TAU, 28, Color(1, 1, 1, 0.25), 6.0, true)
+				on.draw_arc(p, r + 8.0, -PI * 0.5, -PI * 0.5 + TAU * maxf(part, 0.04), 28, Color.WHITE, 5.0, true)
 		if beyond > 0:   # past the last boss there is no end, so more and more light
 			for k in mini(beyond, 12):
 				on.draw_circle(Vector2(on.size.x * (k + 0.5) / 12.0, on.size.y - 10.0), 5.0, Look.AMBER.lightened(0.3), true, -1.0, true)

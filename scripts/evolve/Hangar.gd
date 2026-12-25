@@ -383,6 +383,7 @@ func _layout_words() -> void:
 		ScreenLayout.place(_scene, Rect2(22.0, 22.0, area.x - side - 44.0, area.y - 44.0))
 		var x := area.x - side + 6.0
 		Look.fit(_name, side - 30.0, 50)
+		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		ScreenLayout.place(_name, Rect2(x, 40.0, side - 30.0, 64.0))
 		ScreenLayout.place(_extra, Rect2(x, 116.0, side - 30.0, 150.0))
 		if not kids.is_empty():
@@ -392,6 +393,7 @@ func _layout_words() -> void:
 			ScreenLayout.place(kids[k], Rect2((k - 2) * (M + 40.0) - 6.0, 72.0, M + 34.0, M))
 	else:   # one above the other, inside the ring
 		Look.fit(_name, area.x - 40.0, 46)
+		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ScreenLayout.place(_name, Rect2(20.0, 0.0, area.x - 40.0, 56.0))
 		ScreenLayout.place(_scene, Rect2(0.0, 60.0, area.x, 150.0))
 		var wide := 150.0 + (M * 0.8 + 30.0) * maxi(0, kids.size() - 2)

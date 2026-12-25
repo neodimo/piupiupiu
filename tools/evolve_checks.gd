@@ -184,14 +184,16 @@ func _first_run() -> void:
 	await _wait(0.5)
 	var run: EvolveRun = tree.current_scene.evolve
 	_is(run != null and run.build.level("fan") == 1 and run.swaps == 0, "the first run does not start at once")
-	run.director.clock = EvolveRun.FIRST_CARDS - 0.3
-	GameSession.add_points(10, 60)
-	_is(not run.cards.visible, "the first cards came before it was said how to steer")
-	await _wait(0.5)
+	await _teaching(run)
 	_is(run.cards.visible and run.cards._cards.size() == 2 and not run.cards._swap.visible, "the first cards are not two, without a swap")
-	for c in run.cards._cards:
-		_is(c.get_meta("id") in Kit.FIRST, "the first cards hold more than the first three abilities")
-	run.cards.chosen.emit(run.cards._cards[0].get_meta("id"))
+	_is(run.cards._cards.map(func(c): return c.get_meta("id")) == ["drones", "halo"], "the first cards are not the two they should be")
+	run.cards.chosen.emit("halo")
+	await _wait(0.4)
+	_is(run.arsenal.quiet and run.arsenal.solo == "halo" and run.arsenal.solo_for > 0.0 and run.director.hold, "the new ability is not alone")
+	(_child(run, "Opening") as Opening)._finish()
+	await _wait(0.2)
+	_is(Evolve.taught and not run.director.hold and not run.arsenal.quiet and run.arsenal.safe_for < 3.0, "the opening left something held back")
+	_is(FileAccess.get_file_as_string(Evolve.PATH).contains("taught=true"), "it was not saved that the opening was played")
 	run.director.clock = Director.LENGTH + 1.0
 	await _wait(0.2)
 	_is(run.director.sector == 2 and Evolve.opened == 1, "clearing a sector opened nothing")
@@ -214,8 +216,42 @@ func _first_run() -> void:
 	_is(Evolve.opened == 1 and Evolve.shop and run.result._buttons[1].visible, "a short run opened nothing, or the shop stayed shut")
 	Evolve.on = false
 	Evolve._blank()
+	Evolve.taught = true
 	Evolve.opened = Kit.OPENS.size()
 	Evolve.shop = true
+
+## The opening of the first run, up to its cards.
+func _teaching(run: EvolveRun) -> void:
+	var o := _child(run, "Opening") as Opening
+	var ship := run.arsenal.ship
+	_is(o != null and run.director.hold and run.lesson and get_tree().get_nodes_in_group("enemies").is_empty(), "the opening did not start on an empty field")
+	_is(run.hud._row.modulate.a == 0.0, "the display is up before there is something to show")
+	await _wait(1.4)
+	_is(o.lost() > 0.9, "nobody shows a ship that is left alone how to fly")
+	o._flown = 9999.0
+	for count: int in [1, 2, 5]:
+		await _wait(0.8)
+		_is(get_tree().get_nodes_in_group("enemies").size() == count, "the opening set out %d enemies and not %d" % [get_tree().get_nodes_in_group("enemies").size(), count])
+		if count == 1:
+			_is(run.arsenal._shots.is_empty(), "the gun fired before its target could be seen")
+			ship.hit()
+			_is(run.arsenal.hull == run.arsenal.hull_most, "the ship was hurt in the opening")
+			await _wait(0.8)
+			_is(not run.arsenal._shots.is_empty() or o._sleepers.is_empty(), "the gun does not fire at the first target")
+		for e in get_tree().get_nodes_in_group("enemies"):
+			e.take_damage(9999)
+		await _wait(0.1)
+		run.arsenal.quiet = true   # or it would have shot the next ones before they are counted
+		run.arsenal._shots.clear()
+		if count < 5:
+			await _wait(0.5)
+	await _wait(0.3)
+
+func _child(run: EvolveRun, type: String) -> Node:
+	for n in run.arsenal.ship.get_parent().get_children():
+		if n.get_script() != null and n.get_script().get_global_name() == type and not n.is_queued_for_deletion():
+			return n
+	return null
 
 # --- whole runs ----------------------------------------------------------------------
 

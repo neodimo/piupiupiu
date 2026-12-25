@@ -60,7 +60,8 @@ func show_run(run: EvolveRun, score: int, record: bool) -> void:
 			seen.append(icon)
 			_picture(icon, _tone_of(icon), true)
 	visible = true
-	Main.instance.dim(Look.DIM)
+	if Main.instance != null:
+		Main.instance.dim(Look.DIM)
 	_layout()
 	# A thumb that was steering must not press a button that appears under it.
 	for b in _buttons:

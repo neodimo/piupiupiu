@@ -10,7 +10,7 @@ var _age := 0.0
 
 func _ready() -> void:
 	if what != "":
-		add_child(Gift.of(what, 70.0))
+		add_child(Gift.of(what))
 
 func _physics_process(delta: float) -> void:
 	_age += delta
