@@ -555,7 +555,7 @@ func _comet(delta: float) -> void:
 			_burst(ship.global_position, (260.0 + 28.0 * lv) * reach, 110.0 + 50.0 * lv, Color(2.0, 1.0, 0.35), "comet")
 		return
 	var full := ship.pace() > 0.86
-	var need: float = [0.0, 1.7, 1.7, 1.45, 1.45, 1.2][lv] * (0.8 if build.has("pinwheel") else 1.0)
+	var need: float = [0.0, 1.4, 1.4, 1.2, 1.2, 1.0][lv] * (0.8 if build.has("pinwheel") else 1.0)
 	_heat = clampf(_heat + (delta * ready_rate / need if full else -delta * 1.6), 0.0, 1.0)
 	if _heat >= 1.0:
 		_lit = [0.0, 0.8, 1.0, 1.0, 1.25, 1.25][lv]
@@ -734,7 +734,7 @@ func _steady() -> void:
 			hurt(i, (12.0 + 13.0 * cold) * TICK, "frost")
 	var wake := build.level("wake")
 	if wake > 0:
-		var burn := (60.0 + 40.0 * wake) * TICK
+		var burn := (85.0 + 40.0 * wake) * TICK
 		if build.has("sunstreak"):
 			burn *= 1.7
 		for i in _foes.size():
