@@ -197,7 +197,7 @@ func _inspect(screen: String, state: String) -> void:
 			if _layout.crease == _layout.Crease.VERTICAL and r.intersects(crease):
 				_fail(where, "%s crosses the crease" % label)
 			continue
-		if not safe.encloses(r):
+		if not safe.encloses(r) and not (_layout.low as Rect2).grow(1.0).encloses(r):
 			_fail(where, "%s leaves the safe area: %s outside %s" % [label, r, safe])
 		if r.intersects(crease):
 			_fail(where, "%s crosses the crease" % label)

@@ -4,23 +4,28 @@ extends CanvasLayer
 ## others. Nothing on it has to be read. Each card plays a scene of what it does
 ## (Demo.gd), shows how far it has come in dots, and has the picture that stands
 ## for it on the display during play. If it could combine with something on the
-## ship, that is beside it, and shines once it is ready.
+## ship, that is beside it, and shines once it is ready. The cards lie on one sheet
+## of frosted glass, with the game soft behind it.
 
 signal chosen(id: String)
 signal swapped
 
-const CARD := 286.0
-const GAP := 24.0
+const CARD := 292.0
+const GAP := 20.0
+## Glass around the cards.
+const EDGE := 26.0
 ## A card never gets lower than this while the display is in view beside it.
 const LOW := 190.0
-const SWAP := 116.0
+const SWAP := 108.0
 ## Taps are ignored for this long, so a thumb still steering picks nothing.
 const GUARD := 0.35
+const INSET := 20.0
 
 const REPAIR := {"name": "Repair", "icon": "heart", "color": Color("9dffc6")}
 const SPARKS := {"name": "Sparks", "icon": "spark", "color": Color("ffd15c")}
 
 var _panel: ColorRect
+var _sheet: Control
 var _swap: Button
 var _swap_dots: Pips
 var _cards: Array[Button] = []
@@ -35,7 +40,9 @@ func _ready() -> void:
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_panel)
-	_swap = Look.button(Glass.frost(200.0), func():
+	_sheet = Look.box(Glass.frost(Look.PANEL))
+	_panel.add_child(_sheet)
+	_swap = Look.button(Glass.inset(200.0), func():
 		if _awake():
 			swapped.emit())
 	_panel.add_child(_swap)
@@ -81,10 +88,10 @@ func _add(id: String, build: Build) -> void:
 	var fusion: bool = Kit.FUSIONS.has(id)
 	var color: Color = info.color
 	var next := build.level(id) + 1
-	var light := Glass.lit(color)
-	if fusion:   # the rare one: filled with its colour, and brighter
-		light.merge({"tint": Color(Look.vivid(color).darkened(0.55), 0.92), "tint2": Color(Look.vivid(color).darkened(0.82), 0.94), "halo": 0.95, "light": 0.55}, true)
-	var card := Look.button(Glass.frost(Look.CARD, light), func():
+	var back := Glass.inset(Look.PANEL - EDGE, color)
+	if fusion:   # the rare one: filled with its colour
+		back = Glass.solid(Look.PANEL - EDGE, Look.deep(color, 0.20), Look.deep(color, 0.09), Color(color.lightened(0.7), 1.0), 0.3, 0.15)
+	var card := Look.button(back, func():
 		if _awake():
 			chosen.emit(id))
 	card.set_meta("id", id)
@@ -93,7 +100,7 @@ func _add(id: String, build: Build) -> void:
 	var plain := id in ["repair", "sparks"]
 	var scene := Demo.of(id, 0 if plain or fusion else next - 1, 1 if plain or fusion else next)
 	card.add_child(scene)
-	var art := Look.icon("fusion" if fusion else info.icon, color.lightened(0.75))
+	var art := Look.icon("fusion" if fusion else info.icon, Color.WHITE)
 	card.add_child(art)
 	var title := Look.label(info.name, 46, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
 	card.add_child(title)
@@ -129,7 +136,7 @@ class Mate extends Control:
 		var m := Mate.new()
 		m.ready_now = is_ready
 		m._tint = Kit.info(id).color
-		m._icon = Look.icon(Kit.info(id).icon, Color(m._tint.lightened(0.7), 1.0 if is_ready else 0.5))
+		m._icon = Look.icon(Kit.info(id).icon, Color(m._tint.lightened(0.7), 1.0 if is_ready else 0.6))
 		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		m.process_mode = Node.PROCESS_MODE_ALWAYS
 		m.add_child(m._icon)
@@ -156,41 +163,44 @@ func _layout() -> void:
 	if count == 0:
 		return
 	var foot := SWAP + GAP if _swap.visible else 0.0
-	var body := CARD * count + GAP * (count - 1) + foot
+	var gaps := GAP * (count - 1) + foot + EDGE * 2.0
 	var corner := Hud.button_rect()
-	var safe: Rect2 = ScreenLayout.safe
-	# Everything in one column, in line with the display above it and clear of it:
-	# under the corner buttons and over the progress bar.
-	var pane: Rect2 = ScreenLayout.actions if ScreenLayout.split else safe
-	var above := maxf(pane.position.y + 20.0, corner.end.y + 90.0)
-	var below := minf(pane.end.y - 20.0, safe.end.y - 110.0)
-	var tall := minf(CARD, (below - above - foot - GAP * (count - 1)) / count)
+	var low: Rect2 = ScreenLayout.low
+	# One sheet, clear of the display above it and over the progress bar.
+	var pane: Rect2 = ScreenLayout.actions if ScreenLayout.split else low
+	var above := maxf(pane.position.y + 16.0, corner.end.y + 130.0)
+	var below := minf(pane.end.y - 16.0, low.end.y - 122.0)
+	var tall := minf(CARD, (below - above - gaps) / count)
 	var room := tall >= LOW
 	if not room:   # a short pane: the display makes way
-		above = pane.position.y + 24.0
-		below = pane.end.y - 24.0
-		tall = minf(CARD, (below - above - foot - GAP * (count - 1)) / count)
+		above = pane.position.y + 16.0
+		below = pane.end.y - 16.0
+		tall = minf(CARD, (below - above - gaps) / count)
 	Main.instance.show_display(room)
-	var w := minf(960.0, pane.size.x - 68.0)
+	var w := minf(1000.0, pane.size.x - 40.0)
 	var x := pane.get_center().x - w * 0.5
 	if ScreenLayout.split and ScreenLayout.view.x > ScreenLayout.view.y:
-		x = maxf(minf(corner.end.x, pane.end.x - 30.0) - w, pane.position.x + 30.0)
-		w = minf(corner.end.x, pane.end.x - 30.0) - x
-	var used := tall * count + GAP * (count - 1) + foot
+		# Sideways it hugs the thumb's edge, in line with the corner button.
+		x = maxf(minf(corner.end.x, pane.end.x - 16.0) - w, pane.position.x + 16.0)
+		w = minf(corner.end.x, pane.end.x - 16.0) - x
+	var used := tall * count + gaps
 	var y := above + maxf(below - above - used, 0.0) * 0.5
+	ScreenLayout.place(_sheet, Rect2(x, y, w, used))
+	x += EDGE
+	y += EDGE
+	w -= EDGE * 2.0
 	for i in count:
 		ScreenLayout.place(_cards[i], Rect2(x, y, w, tall))
 		y += tall + GAP
-	var wide := minf(300.0, w)
+	var wide := minf(320.0, w)
 	ScreenLayout.place(_swap, Rect2(x + (w - wide) * 0.5, y, wide, SWAP))
 
 ## The scene takes the left of the card and as much of it as it can. The picture,
 ## its partners, the name and the dots stand beside it.
 func _layout_card(card: Button, scene: Demo, art: Control, title: Label, dots: Pips, mates: Array[Control]) -> void:
-	const EDGE := 22.0
 	var side := clampf(card.size.x * 0.36, 250.0, 340.0)
-	var high := card.size.y - EDGE * 2.0
-	ScreenLayout.place(scene, Rect2(EDGE, EDGE, card.size.x - side - EDGE * 2.0, high))
+	var high := card.size.y - INSET * 2.0
+	ScreenLayout.place(scene, Rect2(INSET, INSET, card.size.x - side - INSET * 2.0, high))
 	var x := card.size.x - side + 8.0
 	var w := side - 34.0
 	var s := minf(high * 0.44, 96.0)

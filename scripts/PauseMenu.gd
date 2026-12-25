@@ -22,31 +22,30 @@ func _build_ui() -> void:
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_panel)
-	_plate = Look.box()
+	_plate = Look.box(Glass.frost(Look.PANEL))
 	_panel.add_child(_plate)
-	_title = Look.label("Paused", Look.TITLE)
-	_title.add_theme_color_override("font_outline_color", Color(0.02, 0.0, 0.08, 0.85))
-	_title.add_theme_constant_override("outline_size", 14)
+	_title = Look.label("Paused", 84)
 	_plate.add_child(_title)
-	Look.fill(_title)
 	for item: Array in [["Resume", "play", close_menu], ["Restart", "restart", _restart], ["Settings", "gear", _settings], ["Exit to title", "home", _exit_to_title]]:
-		var b := Look.pill(item[0], item[1], item[2], _buttons.is_empty())
+		var b := Look.pill(item[0], item[1], item[2], _buttons.is_empty(), true)
 		_panel.add_child(b)
 		_buttons.append(b)
 
 func _layout() -> void:
-	const TITLE := 136.0
-	const GAP := 26.0
-	const WIDTH := 640.0
+	const TITLE := 128.0
+	const GAP := 22.0
+	const EDGE := 30.0
+	const WIDTH := 740.0
 	const TALL := 132.0
 	var count := _buttons.size()
 	var body := TALL * count + GAP * (count - 1)
-	# One column: the word sits right on top of its buttons, on the thumbs' side.
-	var pane: Rect2 = ScreenLayout.actions if ScreenLayout.split else ScreenLayout.safe
-	var all: Rect2 = ScreenLayout.centered(pane, Vector2(WIDTH, TITLE + body), 24.0)
-	var head := Rect2(all.position, Vector2(all.size.x, TITLE))
+	# One sheet of glass with everything on it, on the thumbs' side.
+	var pane: Rect2 = ScreenLayout.actions if ScreenLayout.split else ScreenLayout.low
+	var sheet: Rect2 = ScreenLayout.centered(pane, Vector2(WIDTH, EDGE * 2.0 + TITLE + body), 14.0)
+	var all := sheet.grow(-EDGE)
 	var list := Rect2(all.position + Vector2(0, TITLE), all.size - Vector2(0, TITLE))
-	ScreenLayout.place(_plate, head)
+	ScreenLayout.place(_plate, sheet)
+	ScreenLayout.place(_title, Rect2(EDGE, EDGE - 12.0, all.size.x, TITLE))
 	# A short pane (the folded Duo on its side) squeezes the buttons, not the gaps.
 	var tall := (list.size.y - GAP * (count - 1)) / count
 	for i in count:

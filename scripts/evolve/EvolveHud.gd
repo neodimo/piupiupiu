@@ -4,8 +4,8 @@ extends Control
 ## of icons that light up when their ability acts, the sectors as dots, a small
 ## scene for something newly opened, and light round the edges as a warning.
 
-const ICON := 58.0
-const GAP := 12.0
+const ICON := 76.0
+const GAP := 16.0
 const PRESENT := 3.6             # seconds a scene stays up
 
 var run: EvolveRun
@@ -26,7 +26,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_edge = Edge.new()
 	add_child(_edge)
-	_plate = Look.box(Glass.frost(44.0, Glass.between(Look.TUBE_PINK, Look.TUBE_VIOLET, {"rim_w": 3.0, "halo": 0.35})))
+	_plate = Look.box(Glass.frost(52.0))
 	add_child(_plate)
 	_row = Look.box()
 	add_child(_row)
@@ -47,10 +47,10 @@ func _ready() -> void:
 func _layout() -> void:
 	var b := Hud.button_rect()
 	var safe: Rect2 = ScreenLayout.safe
-	ScreenLayout.place(_row, Rect2(safe.position.x + 56.0, b.end.y + 28.0, 560.0, ICON))
+	ScreenLayout.place(_row, Rect2(safe.position.x + 60.0, b.end.y + 32.0, 660.0, ICON))
 	ScreenLayout.place(_track, Rect2(b.position.x - 24.0 - 250.0, b.position.y, 250.0, b.size.y))
 	var pane: Rect2 = ScreenLayout.info
-	var top := maxf(b.end.y + 130.0, pane.position.y + 40.0)
+	var top := maxf(b.end.y + 160.0, pane.position.y + 40.0)
 	ScreenLayout.place(_title, Rect2(pane.position.x, top, pane.size.x, 116.0))
 	if _stage != null:
 		_place_stage()
@@ -65,14 +65,14 @@ func refresh() -> void:
 		var fused: bool = Kit.FUSIONS.has(id)
 		var parts: Array = Kit.FUSIONS[id].of if fused else [id]
 		for k in parts.size():
-			_icon(parts[k], x + k * 34.0, Kit.info(id).color, 0 if fused else run.build.level(id))
-		x += ICON + GAP + (34.0 if fused else 0.0)
+			_icon(parts[k], x + k * 44.0, Kit.info(id).color, 0 if fused else run.build.level(id))
+		x += ICON + GAP + (44.0 if fused else 0.0)
 	x += 10.0
 	for id in run.build.cores():
 		_icon(id, x, Look.INK, 0)
 		x += ICON * 0.8 + 6.0
 	_plate.visible = x > 20.0
-	ScreenLayout.place(_plate, Rect2(_row.position - Vector2(22.0, 10.0), Vector2(x + 30.0, ICON + 32.0)))
+	ScreenLayout.place(_plate, Rect2(_row.position - Vector2(26.0, 12.0), Vector2(x + 26.0, ICON + 40.0)))
 
 func _icon(id: String, x: float, color: Color, level: int) -> void:
 	var core: bool = Kit.CORES.has(id)
@@ -86,7 +86,7 @@ func _icon(id: String, x: float, color: Color, level: int) -> void:
 	if level > 0:
 		i.draw.connect(func():
 			for k in Kit.ABILITY_MAX:
-				i.draw_circle(Vector2(s * 0.5 + (k - 2) * 10.0, s + 8.0), 3.6, Color(1, 1, 1, 1.0 if k < level else 0.25), true, -1.0, true))
+				i.draw_line(Vector2(s * 0.5 + (k - 2) * 15.0 - 4.5, s + 9.0), Vector2(s * 0.5 + (k - 2) * 15.0 + 4.5, s + 9.0), Color(1, 1, 1, 1.0 if k < level else 0.28), 7.0, true))
 
 ## An icon is bright for a moment each time its ability acts, so the eye finds out
 ## by itself which is which. One that has just gone up jumps.
@@ -109,8 +109,8 @@ func _process(_delta: float) -> void:
 			beat = 1.0
 			big = 1.0 + 0.9 * left * absf(sin(left * 9.0))
 		i.scale = Vector2(big, big)
-		i.modulate = tint.lightened(0.25 + 0.7 * beat)
-		i.modulate.a = 0.62 + 0.38 * beat
+		i.modulate = tint.lightened(0.45 + 0.5 * beat)
+		i.modulate.a = 0.72 + 0.28 * beat
 
 func flare(id: String) -> void:
 	for part: String in (Kit.FUSIONS[id].of if Kit.FUSIONS.has(id) else [id]):
@@ -200,7 +200,7 @@ func _place_stage() -> void:
 	var pane: Rect2 = ScreenLayout.info
 	var b := Hud.button_rect()
 	var size := Vector2(minf(600.0, pane.size.x - 80.0), 300.0)
-	var top := maxf(b.end.y + 130.0, pane.position.y + 40.0)
+	var top := maxf(b.end.y + 160.0, pane.position.y + 40.0)
 	ScreenLayout.place(_stage, Rect2(pane.get_center().x - size.x * 0.5, top, size.x, size.y))
 	_stage.pivot_offset = size * 0.5
 	ScreenLayout.place(_stage.get_child(1), Rect2(20.0, 20.0, size.x - 40.0, size.y - 86.0))

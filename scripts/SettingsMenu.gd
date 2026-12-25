@@ -191,7 +191,7 @@ func _rows(group: VBoxContainer, heading: String) -> VBoxContainer:
 	card.add_child(glass)
 	# The container would squeeze the glass inside the margins with the rows.
 	card.sort_children.connect(func(): ScreenLayout.place(glass, Rect2(Vector2.ZERO, card.size).grow(Glass.PAD)))
-	rows.add_child(Look.label(heading, 42, Look.BLUE.lightened(0.25), 700, HORIZONTAL_ALIGNMENT_LEFT))
+	rows.add_child(Look.label(heading, 42, Look.BLUE.lightened(0.55), 700, HORIZONTAL_ALIGNMENT_LEFT))
 	group.add_child(card)
 	return rows
 
@@ -267,9 +267,9 @@ func _slider(parent: Node, name: String, value: float, lo: float, hi: float, ste
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.custom_minimum_size = Vector2(0, 92)
-	s.add_theme_stylebox_override("slider", _track(Color(1, 1, 1, 0.18)))
-	s.add_theme_stylebox_override("grabber_area", _track(Look.TUBE_PINK, true))
-	s.add_theme_stylebox_override("grabber_area_highlight", _track(Look.TUBE_PINK, true))
+	s.add_theme_stylebox_override("slider", _track(Color(1, 1, 1, 0.30)))
+	s.add_theme_stylebox_override("grabber_area", _track(Look.TUBE_PINK))
+	s.add_theme_stylebox_override("grabber_area_highlight", _track(Look.TUBE_PINK))
 	for state in ["grabber", "grabber_highlight", "grabber_disabled"]:
 		s.add_theme_icon_override(state, _knob())
 	var val := Look.label("%.2f" % value, 34, Look.SOFT, 700, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -304,18 +304,15 @@ func _toggle(parent: Node, name: String, value: bool, on_change: Callable) -> vo
 
 func _draw_switch(b: Button) -> void:
 	var on := b.button_pressed
-	var body := _track(Look.TUBE_PINK if on else Color(1, 1, 1, 0.18), on)
+	var body := _track(Look.TUBE_PINK if on else Color(1, 1, 1, 0.28))
 	var r := Rect2((b.size - SWITCH) * 0.5, SWITCH)
 	body.draw(b.get_canvas_item(), r)
 	var x := r.end.x - r.size.y * 0.5 if on else r.position.x + r.size.y * 0.5
 	b.draw_circle(Vector2(x, r.get_center().y), 29.0, Look.INK, true, -1.0, true)
 
-func _track(color: Color, lit := false) -> StyleBoxFlat:
+func _track(color: Color) -> StyleBoxFlat:
 	var t := StyleBoxFlat.new()
 	t.bg_color = color
-	if lit:
-		t.shadow_color = Color(color, 0.42)
-		t.shadow_size = 12
 	t.set_corner_radius_all(40)
 	t.corner_detail = 12
 	t.content_margin_top = 7

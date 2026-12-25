@@ -5,9 +5,9 @@ extends Node
 ## room, next to nothing in full sun, nothing in Low Power Mode or on a screen
 ## without HDR.
 ##
-## The result goes to the shaders as `hdr_peak`. Light in the arena, the logo and
-## the tubes round the panels use it. Text and the glass itself never do, so they
-## stay at the brightness the player set on the phone.
+## The result goes to the shaders as `hdr_peak`. Light in the arena and the logo
+## use all of it. Words and icons take a fifth of it: beside shots four times as
+## bright as white, plain white looks grey. The glass itself takes none.
 ##
 ## Desktop testing: PIU_HDR=4 pretends the screen has room for four times white.
 

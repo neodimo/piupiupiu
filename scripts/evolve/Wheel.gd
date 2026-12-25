@@ -18,9 +18,9 @@ func _ready() -> void:
 	for id: String in Kit.ABILITIES:
 		if shut.has(id):
 			if not _nodes.has(""):
-				var lock := Look.button(Glass.solid(200.0, Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.03), Color(1, 1, 1, 0.3)), func(): picked.emit(""))
+				var lock := Look.button(Glass.solid(200.0, Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.5)), func(): picked.emit(""))
 				lock.set_meta("round", true)
-				var art := Look.icon("lock", Color(Look.SOFT, 0.7))
+				var art := Look.icon("lock", Color(Look.SOFT, 0.9))
 				lock.add_child(art)
 				Look.fill(art, 26.0)
 				add_child(lock)
@@ -28,13 +28,12 @@ func _ready() -> void:
 			continue
 		var open: bool = id in Evolve.starters
 		var c: Color = Kit.ABILITIES[id].color
-		var v := Look.vivid(c)
-		var back := Glass.solid(200.0, Color(v.darkened(0.30), 0.96), Color(v.darkened(0.80), 0.96), v.lightened(0.3), 0.55, 0.3) if open \
-			else Glass.solid(200.0, Color(v.darkened(0.80), 0.80), Color(v.darkened(0.92), 0.80), Color(v, 0.45))
+		var back := Glass.solid(200.0, Look.deep(c, 0.26), Look.deep(c, 0.11), c.lightened(0.6), 0.3) if open \
+			else Glass.solid(200.0, Color(Look.deep(c, 0.05), 0.85), Color(Look.deep(c, 0.03), 0.85), Color(c, 0.6))
 		var b := Look.button(back, func(): picked.emit(id))
 		b.set_meta("round", true)
 		b.tooltip_text = Kit.ABILITIES[id].name
-		var i := Look.icon(Kit.ABILITIES[id].icon, Color(c.lightened(0.7), 1.0) if open else Color(c, 0.55))
+		var i := Look.icon(Kit.ABILITIES[id].icon, Color.WHITE if open else Color(c.lightened(0.35), 0.9))
 		b.add_child(i)
 		Look.fill(i, 10.0)
 		add_child(b)
