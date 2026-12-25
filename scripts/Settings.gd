@@ -5,7 +5,7 @@ extends Node
 const _PATH := "user://settings.cfg"
 ## Which look the saved post-processing was tuned for. Values saved for an older
 ## look are left behind once, so an update shows the new one as designed.
-const _LOOK := 2
+const _LOOK := 3
 
 var music_volume: float = 0.8   # 0..1
 var sfx_volume: float = 0.9     # 0..1
@@ -14,11 +14,12 @@ var haptics: bool = true
 # Post-processing — dialable to find a sweet spot. Defaults match the tuned look.
 var fx_glow: float = 0.9        # glow intensity (0..3)
 var fx_bloom: float = 0.0       # global bloom / lift (0..0.6) — raises blacks, use sparingly
-var fx_aberration: float = 0.35 # chromatic aberration (0..5)
-var fx_vignette: float = 0.38   # edge darkening (0..1)
+var fx_aberration: float = 0.2  # chromatic aberration (0..5)
+var fx_vignette: float = 0.34   # edge darkening (0..1)
 var fx_grain: float = 0.0       # film grain (0..0.08)
 var fx_saturation: float = 1.0  # color grade saturation (0..2)
-var fx_contrast: float = 1.0    # color grade contrast (0.5..1.8)
+var fx_contrast: float = 1.0    # 1 is the look as designed (0.5..1.8)
+var fx_hdr: float = 0.6         # share of HDR brightness used, 0 = off (0..1)
 var fx_brightness: float = 0.0  # color grade lift (-0.25..0.25)
 var fx_lens_distortion: float = 0.0 # barrel/pincushion strength (-0.35..0.35)
 var player_distortion: float = 16.0 # player movement distortion strength (4..35)
@@ -64,6 +65,7 @@ func save_settings() -> void:
 	cfg.set_value("fx", "grain", fx_grain)
 	cfg.set_value("fx", "saturation", fx_saturation)
 	cfg.set_value("fx", "contrast", fx_contrast)
+	cfg.set_value("fx", "hdr", fx_hdr)
 	cfg.set_value("fx", "brightness", fx_brightness)
 	cfg.set_value("fx", "lens_distortion", fx_lens_distortion)
 	cfg.set_value("gameplay", "player_distortion", player_distortion)
@@ -89,6 +91,7 @@ func load_settings() -> void:
 		fx_grain = cfg.get_value("fx", "grain", fx_grain)
 		fx_saturation = cfg.get_value("fx", "saturation", fx_saturation)
 		fx_contrast = cfg.get_value("fx", "contrast", fx_contrast)
+		fx_hdr = cfg.get_value("fx", "hdr", fx_hdr)
 		fx_brightness = cfg.get_value("fx", "brightness", fx_brightness)
 		fx_lens_distortion = cfg.get_value("fx", "lens_distortion", fx_lens_distortion)
 	player_distortion = cfg.get_value("gameplay", "player_distortion", player_distortion)

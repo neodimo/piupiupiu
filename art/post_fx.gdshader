@@ -1,8 +1,15 @@
 shader_type canvas_item;
-// Full-screen post pass layered over the glow: edge chromatic aberration,
-// vignette, and a faint animated grain. Neon-arena screen feel.
+// The last pass over the finished arena, glow included: edge colour fringes, the
+// player's own picture settings, and the fit to what the screen can show.
+//
+// The arena is drawn in light with no upper limit: a line at full strength is
+// 1.0, a shot or a spark is several times that. `hdr_peak` is how bright this
+// screen may go, where 1.0 is ordinary white (see scripts/HdrOutput.gd). On an
+// HDR screen, sparks and shots keep the extra light. On any other they round off
+// just below white, so nothing is cut off flat.
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+global uniform float hdr_peak;
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;
 uniform float aberration : hint_range(0.0, 6.0) = 2.0;
 uniform float vignette_strength : hint_range(0.0, 1.0) = 0.55;
 uniform float grain : hint_range(0.0, 0.2) = 0.035;
@@ -10,6 +17,13 @@ uniform float saturation : hint_range(0.0, 2.0) = 1.0;
 uniform float contrast : hint_range(0.5, 1.8) = 1.0;
 uniform float brightness : hint_range(-0.25, 0.25) = 0.0;
 uniform float lens_distortion : hint_range(-0.35, 0.35) = 0.0;
+
+// Contrast turns around this level: darker gets darker, brighter gets brighter.
+const float PIVOT = 0.16;
+// Up to here the picture is shown as drawn. Everything brighter is spread over
+// what is left, up to hdr_peak.
+const float KNEE = 0.62;
+const float RISE = 1.9;
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
@@ -26,13 +40,20 @@ void fragment() {
 	col.r = texture(screen_tex, lens_uv + off).r;
 	col.g = texture(screen_tex, lens_uv).g;
 	col.b = texture(screen_tex, lens_uv - off).b;
-	// Simple filmic color grade controls that behave predictably on device.
+
 	float luminance = dot(col, vec3(0.2126, 0.7152, 0.0722));
-	col = mix(vec3(luminance), col, saturation);
-	col = (col - 0.5) * contrast + 0.5 + brightness;
+	col = max(mix(vec3(luminance), col, saturation), 0.0) * exp2(brightness * 4.0);
+	// Contrast by powers, so black stays black however far it is pushed. Above
+	// the pivot it works at half strength, or highlights would run away.
+	vec3 step_up = step(vec3(PIVOT), col);
+	col = PIVOT * pow(col / PIVOT, mix(vec3(contrast), vec3(0.5 + 0.5 * contrast), step_up));
 	// vignette
-	float v = smoothstep(0.85, 0.25, dist);
-	col *= mix(1.0, v, vignette_strength);
+	col *= mix(1.0, smoothstep(0.85, 0.25, dist), vignette_strength);
+	// Fit the bright end to the screen. Each colour on its own, so the hottest
+	// light turns towards white the way real neon does.
+	float room = max(hdr_peak, 1.0) - KNEE;
+	vec3 over = max(col - KNEE, 0.0);
+	col = min(col, KNEE) + room * (1.0 - exp(-over * RISE / room));
 	// animated grain
 	float n = fract(sin(dot(uv * (TIME * 60.0 + 1.0), vec2(12.9898, 78.233))) * 43758.5453);
 	col += (n - 0.5) * grain;

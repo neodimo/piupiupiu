@@ -20,6 +20,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check the opened Duo's HDR fix
+        run: |
+          set -e
+          clang++ -std=c++17 -fobjc-arc -Wall -Werror -framework Foundation -framework CoreGraphics \
+            tools/ios/duo_headroom.cpp tools/ios/duo_headroom_test.mm -o /tmp/duo_headroom_test
+          /tmp/duo_headroom_test
+
       - name: Export iOS project
         uses: ./.github/actions/export-ios
         with:
@@ -43,4 +50,5 @@ jobs:
           echo "built with iOS SDK $SDK, UIRequiresFullScreen=$FULL"
           test "$(printf '27.1\n%s\n' "$SDK" | sort -V | head -1)" = "27.1"
           test "$FULL" = "false"
+          nm "$BIN" | grep -q system_answer   # the HDR fix is in the app
           test -d "$APP/Launch Screen.storyboardc" || test -d "$APP/Base.lproj/Launch Screen.storyboardc"

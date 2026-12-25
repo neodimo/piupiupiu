@@ -21,11 +21,15 @@ extends Node2D
 ## Displacement (units) at which a line is about two thirds of the way to hot.
 @export var color_energy_scale: float = 110.0
 ## Colours at rest, drifting across the arena; the alpha is the line's own.
-@export var rest_violet: Color = Color(0.62, 0.38, 1.0, 0.30)
-@export var rest_blue: Color = Color(0.25, 0.66, 1.0, 0.30)
+@export var rest_violet: Color = Color(0.58, 0.30, 1.0, 0.24)
+@export var rest_blue: Color = Color(0.16, 0.58, 1.0, 0.24)
 ## Every `line_step`th row and column is drawn. The springs in between still
 ## shape the lines, which keeps the curves smooth.
 @export var line_step: int = 2
+## Every this many drawn lines, one is stronger at rest, which gives the dark
+## field some depth without filling it.
+@export var strong_every: int = 4
+@export var strong: float = 2.0
 ## However hard the springs are thrown, lines are drawn at most this far out, so
 ## a big blast reads as a swell and never as a tangle.
 @export var max_swell: float = 70.0
@@ -35,7 +39,7 @@ extends Node2D
 @export var paint_colors: PackedColorArray = PackedColorArray([
 	Color(1.00, 0.42, 0.20), Color(1.25, 0.26, 0.62), Color(1.05, 0.34, 1.45), Color(0.62, 0.62, 1.75), Color(0.62, 1.25, 1.70)])
 ## How strongly the space between the lines is tinted, 0 to 1.
-@export var paint_sheet: float = 0.17
+@export var paint_sheet: float = 0.20
 
 var cols: int
 var rows: int
@@ -155,7 +159,7 @@ func _physics_process(delta: float) -> void:
 ## pushed. Past 1.0 the glow catches it.
 func _pushed(rest: Color, energy: float) -> Color:
 	var e := 1.0 - exp(-energy / color_energy_scale)
-	var hot := Color.from_hsv(lerpf(0.55, 0.90, e), 0.62, 1.15 + e * 0.9, 0.95)
+	var hot := Color.from_hsv(lerpf(0.55, 0.90, e), 0.68, 0.95 + e * 1.0, lerpf(0.55, 0.95, e))
 	return rest.lerp(hot, minf(e * 1.6, 1.0))
 
 ## What the ship's colour looks like once it has cooled to `heat`.
@@ -233,18 +237,25 @@ func _draw() -> void:
 	var tone := _tone
 	var pts := PackedVector2Array()
 	var line_colors := PackedColorArray()
+	var step := line_step * strong_every
 	for r in range(cells.position.y, cells.end.y):
 		if r % line_step != 0:
 			continue
+		var gain := strong if r % step == 0 else 1.0
 		for i in range(_idx(cells.position.x, r), _idx(cells.end.x - 1, r)):
 			pts.append(bent[i])
 			pts.append(bent[i + 1])
-			line_colors.append(tone[i])
+			var color := tone[i]
+			color.a = minf(color.a * gain, 1.0)
+			line_colors.append(color)
 	for r in range(cells.position.y, cells.end.y - 1):
 		for i in range(_idx(cells.position.x + cells.position.x % line_step, r), _idx(cells.end.x, r), line_step):
 			pts.append(bent[i])
 			pts.append(bent[i + cols])
-			line_colors.append(tone[i])
+			var color := tone[i]
+			if (i - r * cols) % step == 0:
+				color.a = minf(color.a * strong, 1.0)
+			line_colors.append(color)
 	draw_multiline_colors(pts, line_colors, 2.4, true)
 
 ## The sheet is strongest just behind the ship and thinner right under it, so the

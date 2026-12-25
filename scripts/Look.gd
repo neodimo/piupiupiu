@@ -9,7 +9,7 @@ const PINK := Color("ff62c8")
 const BLUE := Color("5fd4ff")
 const VIOLET := Color("c77dff")
 const AMBER := Color("ffb443")
-const SCRIM := Color(0.03, 0.01, 0.12, 0.34)
+const SCRIM := Color(0.008, 0.002, 0.04, 0.46)
 
 const TITLE := 96
 const BUTTON := 50
@@ -108,6 +108,8 @@ static func sprite(s: AnimatedSprite2D, art: String, size: float, spin := 0.0) -
 	s.sprite_frames = SheetAnim.build_from_textures([load("res://art/neon/%s.png" % art)])
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	s.scale = Vector2(size, size)
+	# Drawn a little past full strength, so its lines are among the lights.
+	s.self_modulate = Color(1.18, 1.18, 1.18)
 	if spin > 0.0:
 		s.rotation = randf_range(0.0, TAU)
 		s.create_tween().set_loops().tween_property(s, "rotation", TAU, spin).as_relative()

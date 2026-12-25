@@ -5,11 +5,11 @@ render_mode unshaded;
 
 uniform vec2 view = vec2(1080.0, 1920.0);
 uniform vec2 cam = vec2(0.0);
-uniform vec3 top : source_color = vec3(0.039, 0.027, 0.133);
-uniform vec3 bottom : source_color = vec3(0.051, 0.031, 0.188);
-uniform vec3 violet : source_color = vec3(0.227, 0.102, 0.447);
-uniform vec3 blue : source_color = vec3(0.063, 0.188, 0.478);
-uniform vec3 plum : source_color = vec3(0.361, 0.094, 0.345);
+uniform vec3 top : source_color = vec3(0.004, 0.002, 0.020);
+uniform vec3 bottom : source_color = vec3(0.008, 0.003, 0.034);
+uniform vec3 violet : source_color = vec3(0.085, 0.022, 0.225);
+uniform vec3 blue : source_color = vec3(0.008, 0.066, 0.245);
+uniform vec3 plum : source_color = vec3(0.155, 0.014, 0.140);
 
 float blob(vec2 p, vec2 o, vec2 r) {
 	vec2 q = (p - o) / r;

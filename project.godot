@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="piupiupiu"
-config/version="0.11.0"
+config/version="0.12.0"
 config/description="One-finger neon arena survivor. Godot 4 rewrite of the original Unity build."
 run/main_scene="res://scenes/TitleScreen.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
@@ -15,6 +15,7 @@ config/icon="res://art/icon.png"
 [autoload]
 
 Settings="*res://scripts/Settings.gd"
+HdrOutput="*res://scripts/HdrOutput.gd"
 GameSession="*res://scripts/GameSession.gd"
 ScreenLayout="*res://scripts/ScreenLayout.gd"
 Evolve="*res://scripts/evolve/Evolve.gd"
@@ -26,6 +27,14 @@ window/size/viewport_height=1920
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=6
+window/hdr/request_hdr_output=true
+
+[shader_globals]
+
+hdr_peak={
+"type": "float",
+"value": 1.0
+}
 
 [rendering]
 

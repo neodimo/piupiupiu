@@ -31,8 +31,8 @@ glow_levels/5 = 0.0
 
 [sub_resource type="ShaderMaterial" id="postmat"]
 shader = ExtResource("9")
-shader_parameter/aberration = 0.35
-shader_parameter/vignette_strength = 0.38
+shader_parameter/aberration = 0.2
+shader_parameter/vignette_strength = 0.34
 shader_parameter/grain = 0.0
 
 [node name="Main" type="Node2D"]

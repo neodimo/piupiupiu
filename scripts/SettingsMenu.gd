@@ -16,6 +16,8 @@ var _fx: VBoxContainer
 var _play: VBoxContainer
 var _back: Button
 var _heading: Label
+var _hdr: HSlider
+var _hdr_note: Label
 
 func _ready() -> void:
 	# live background demo so FX sliders show their effect immediately
@@ -30,7 +32,7 @@ func _ready() -> void:
 
 	# Dimmed only a little: the panels are frosted, so the text stays readable.
 	var scrim := ColorRect.new()
-	scrim.color = Look.SCRIM
+	scrim.color = Color(Look.SCRIM, 0.2)   # thin, or the sliders would seem to do too little
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(scrim)
@@ -52,6 +54,18 @@ func _ready() -> void:
 		Settings.buzz(20))
 
 	vbox = _rows(_fx, "Picture")
+	_slider(vbox, "Contrast", Settings.fx_contrast, 0.5, 1.8, 0.01, func(v):
+		Settings.fx_contrast = v
+		_reapply())
+	_hdr = _slider(vbox, "HDR brightness", Settings.fx_hdr, 0.0, 1.0, 0.01, func(v):
+		Settings.fx_hdr = v
+		_reapply())
+	_hdr_note = Look.label("", 32, Look.SOFT, 700, HORIZONTAL_ALIGNMENT_LEFT)
+	_hdr_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hdr_note.custom_minimum_size = Vector2(0, 84)   # two lines, so nothing jumps when the words change
+	_hdr_note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	vbox.add_child(_hdr_note)
+	_say_hdr()
 	_slider(vbox, "Glow", Settings.fx_glow, 0.0, 3.0, 0.05, func(v):
 		Settings.fx_glow = v
 		_reapply())
@@ -69,9 +83,6 @@ func _ready() -> void:
 		_reapply())
 	_slider(vbox, "Saturation", Settings.fx_saturation, 0.0, 2.0, 0.01, func(v):
 		Settings.fx_saturation = v
-		_reapply())
-	_slider(vbox, "Contrast", Settings.fx_contrast, 0.5, 1.8, 0.01, func(v):
-		Settings.fx_contrast = v
 		_reapply())
 	_slider(vbox, "Brightness", Settings.fx_brightness, -0.25, 0.25, 0.01, func(v):
 		Settings.fx_brightness = v
@@ -185,16 +196,35 @@ func _layout() -> void:
 	var bw := minf(right.size.x, 640.0)
 	ScreenLayout.place(_back, Rect2(right.get_center().x - bw * 0.5, right.end.y - BACK, bw, BACK))
 
+## What the screen makes of the slider right now. It can change at any moment, as
+## the phone's own brightness does.
+func _say_hdr() -> void:
+	var state := HdrOutput.state()
+	_hdr.editable = state != HdrOutput.State.NONE
+	_hdr.get_parent().modulate.a = 1.0 if _hdr.editable else 0.45
+	match state:
+		HdrOutput.State.NONE:
+			_hdr_note.text = "This screen has no HDR, so the picture is fitted to it."
+		HdrOutput.State.OFF:
+			_hdr_note.text = "Off. Highlights stop at normal white."
+		HdrOutput.State.HELD:
+			_hdr_note.text = "The phone gives no extra light now. Lower its brightness or turn off Low Power Mode."
+		HdrOutput.State.ON:
+			_hdr_note.text = "On. Shots and sparks can shine %.1f times as bright as white." % HdrOutput.peak
+
+func _process(_delta: float) -> void:
+	_say_hdr()
+
 ## Re-push post-FX into the live demo so slider changes show immediately.
 func _reapply() -> void:
 	if _demo and _demo.has_method("_apply_post_fx"):
 		_demo._apply_post_fx()
 
-func _slider(parent: Node, name: String, value: float, lo: float, hi: float, step: float, on_change: Callable) -> void:
+func _slider(parent: Node, name: String, value: float, lo: float, hi: float, step: float, on_change: Callable) -> HSlider:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	var lbl := Look.label(name, 40, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
-	lbl.custom_minimum_size = Vector2(300, 0)
+	lbl.custom_minimum_size = Vector2(316, 0)
 	row.add_child(lbl)
 	var s := HSlider.new()
 	s.min_value = lo
@@ -217,6 +247,7 @@ func _slider(parent: Node, name: String, value: float, lo: float, hi: float, ste
 	row.add_child(s)
 	row.add_child(val)
 	parent.add_child(row)
+	return s
 
 func _toggle(parent: Node, name: String, value: bool, on_change: Callable) -> void:
 	var row := HBoxContainer.new()

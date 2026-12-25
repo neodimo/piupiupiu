@@ -55,6 +55,7 @@ func _apply_post_fx() -> void:
 	if we and we.environment:
 		we.environment.glow_intensity = Settings.fx_glow
 		we.environment.glow_bloom = Settings.fx_bloom
+	HdrOutput.apply()
 	var screen := get_node_or_null("PostFX/Screen") as ColorRect
 	if screen and screen.material:
 		var m := screen.material as ShaderMaterial

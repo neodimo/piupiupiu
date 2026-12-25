@@ -4,21 +4,23 @@ render_mode unshaded;
 // with a lit rim and a soft shadow. The engine already keeps smaller, blurred
 // copies of the screen (mip levels), so the frosting costs nine small samples,
 // and only inside the panel. All lengths are in viewport units.
+global uniform float hdr_peak;
 uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform vec2 size = vec2(100.0);
 uniform float pad = 60.0;
 uniform float radius = 40.0;
-uniform vec4 tint : source_color = vec4(0.17, 0.12, 0.40, 0.50);
+uniform vec4 tint : source_color = vec4(0.045, 0.030, 0.150, 0.60);
 uniform float blur = 26.0;
-uniform vec4 rim : source_color = vec4(0.80, 0.76, 1.0, 0.75);
+uniform vec4 rim : source_color = vec4(0.84, 0.82, 1.0, 0.85);
 uniform float rim_w = 2.6;
 uniform float refr = 16.0;
 uniform float edge = 46.0;
-uniform float sat = 1.35;
-uniform float lift = 1.25;
+uniform float sat = 1.5;
+uniform float lift = 1.1;
 uniform float cap = 0.10; // brightest the picture behind may get, so white text stays readable
 uniform vec4 shadow : source_color = vec4(0.01, 0.0, 0.06, 0.45);
-uniform float sheen = 0.06;
+uniform float sheen = 0.03;
+uniform float light = 0.0; // how much HDR brightness the rim takes, for the one main button
 
 float box(vec2 p, vec2 b, float r) {
 	vec2 q = abs(p) - b + r;
@@ -56,7 +58,7 @@ void fragment() {
 		col += sheen * (1.0 - UV.y) * (1.0 - UV.y) * rim.rgb;
 		float line = smoothstep(rim_w + px, 0.0, abs(d + rim_w * 0.5 + px * 0.5));
 		float k = 0.22 + 0.78 * smoothstep(-0.1, 1.0, lit) + 0.35 * smoothstep(0.55, 1.0, -lit);
-		vec3 rc = rim.rgb;
+		vec3 rc = rim.rgb * (1.0 + (max(hdr_peak, 1.0) - 1.0) * light);
 		col += rc * pow(e, 4.0) * 0.12 * rim.a * k;
 		col = mix(col, rc, line * rim.a * k);
 	}

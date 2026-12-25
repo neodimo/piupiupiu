@@ -7,7 +7,7 @@ class_name Glass
 ## Room around the panel for its shadow.
 const PAD := 60.0
 ## The one button on a screen that most people want.
-const MAIN := {"tint": Color(0.66, 0.16, 0.78, 0.50), "rim": Color(1.0, 0.75, 0.97, 0.95)}
+const MAIN := {"tint": Color(0.70, 0.06, 0.74, 0.74), "rim": Color(1.0, 0.80, 0.98, 1.0), "light": 0.35}
 
 const _FROST := preload("res://art/glass.gdshader")
 const _SOLID := preload("res://art/pill.gdshader")
