@@ -389,8 +389,10 @@ func _layout_words() -> void:
 	_line.add_theme_font_size_override("font_size", size)
 	var high := Look.font().get_multiline_string_size(_line.text, HORIZONTAL_ALIGNMENT_LEFT, w, size).y
 	var small := 32
+	# Inside the ring the lowest lines have the abilities close on either side.
+	var tight := 1.0 if _words.get_child(0).visible else 0.8
 	for part in _mix.text.split("\n"):
-		while small > 22 and Look.font().get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x > w:
+		while small > 22 and Look.font().get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x > w * tight:
 			small -= 1
 	_mix.add_theme_font_size_override("font_size", small)
 	var low := 0.0 if _mix.text == "" else small * 1.3 * _mix.text.split("\n").size() + 6.0
