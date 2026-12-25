@@ -10,6 +10,13 @@ const BLUE := Color("5fd4ff")
 const VIOLET := Color("c77dff")
 const AMBER := Color("ffb443")
 const SCRIM := Color(0.008, 0.002, 0.04, 0.46)
+## Light rather than paint: what tubes and fills are made of. Across a screen
+## they run from pink on the left to blue on the right, like the logo.
+const TUBE_PINK := Color("ff3da8")
+const TUBE_VIOLET := Color("9a4dff")
+const TUBE_BLUE := Color("2fb4ff")
+## How far a menu takes the arena down.
+const DIM := 0.62
 
 const TITLE := 96
 const BUTTON := 50
@@ -24,6 +31,10 @@ const TILE := 46.0
 const _TYPEFACE := preload("res://art/fonts/Quicksand.ttf")
 static var _fonts := {}
 static var _dot: Texture2D
+
+## The same colour at full strength, for light rather than for words.
+static func vivid(color: Color) -> Color:
+	return Color.from_hsv(color.h, clampf(color.s * 1.45, 0.55, 0.95), 1.0)
 
 static func font(weight := 700) -> Font:
 	if not _fonts.has(weight):

@@ -40,13 +40,13 @@ func _ready() -> void:
 	_ui.layer = 5
 	add_child(_ui)
 	var scrim := ColorRect.new()
-	scrim.color = Color(Look.SCRIM, 0.62)
+	scrim.color = Color(Look.SCRIM, 0.68)
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(scrim)
 	_heading = Look.label("Evolve", Look.TITLE, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
 	_ui.add_child(_heading)
-	_wallet = Look.box(Glass.frost(60.0))
+	_wallet = Look.box(Glass.frost(60.0, Glass.lit(Look.AMBER)))
 	_ui.add_child(_wallet)
 	var coin := Look.icon("spark", Look.AMBER.lightened(0.2))
 	_wallet.add_child(coin)
@@ -96,7 +96,7 @@ func _build_home() -> void:
 		_home.add_child(b)
 
 func _step(icon: String, by: int) -> Button:
-	var b := Look.button(Glass.solid(60.0, Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.3)), func():
+	var b := Look.button(Glass.solid(60.0, Color("4a1fb8"), Color("1c0a58"), Color("a98bff"), 0.4), func():
 		Evolve.depth = clampi(Evolve.depth + by, 1, Evolve.depth_open)
 		_refresh())
 	var i := Look.icon(icon)
@@ -133,16 +133,16 @@ func _build_shop() -> void:
 func _shop_row(id: String) -> Control:
 	var info: Dictionary = Kit.HANGAR[id]
 	var color: Color = info.color
-	var card := Look.button(Glass.frost(Look.CARD), func():
+	var card := Look.button(Glass.frost(Look.CARD, Glass.lit(color)), func():
 		if Evolve.buy(id):
 			Settings.buzz(25)
 			_refresh())
 	card.mouse_filter = Control.MOUSE_FILTER_PASS   # a drag on a card scrolls the list
 	card.custom_minimum_size = Vector2(0, ROW)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tile := Look.box(Glass.solid(Look.TILE, Color(color, 0.34), Color(color, 0.10), Color(color.lightened(0.3), 0.75)))
+	var tile := Look.box(Glass.tile(color))
 	card.add_child(tile)
-	var art := Look.icon(info.icon, color.lightened(0.35))
+	var art := Look.icon(info.icon, color.lightened(0.75))
 	tile.add_child(art)
 	Look.fill(art, 4.0)
 	var name := Look.label(info.name, 44, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
@@ -187,6 +187,7 @@ func _read(id: String) -> void:
 	var open: bool = id in Evolve.starters
 	_name.text = Kit.ABILITIES[id].name
 	_name.add_theme_color_override("font_color", (Kit.ABILITIES[id].color as Color).lightened(0.4))
+	(_words.get_child(0) as Glass).relight(Kit.ABILITIES[id].color)
 	_line.text = Kit.ABILITIES[id].line + (". You start with it" if id == Evolve.starter else "") if open else "Raise it to level 5 in a run, then you can start with it"
 	var parts: Array[String] = []
 	for n: String in Kit.neighbours(id):

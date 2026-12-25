@@ -47,6 +47,7 @@ func _ready() -> void:
 	add_child(_drone_ring)
 	_trail = PlayerTrail.new()
 	_trail.z_index = -2
+	Stage.join(_trail)
 	_trail.top_level = true   # its points are places in the arena, not on the ship
 	add_child(_trail)
 	_trail.track(global_position, 0.0)

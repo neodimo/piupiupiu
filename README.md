@@ -49,11 +49,15 @@ PIU_WANT=halo,drones godot --headless --fixed-fps 60 --path . -s tools/evolve_si
 ```
 
 ## Look
-"Midnight neon": rounded frosted-glass panels over a glowing net. `scripts/Look.gd` holds the colours, type sizes and controls, and `scripts/Glass.gd` with `art/glass.gdshader` makes the frosted panels, so new screens should be built from those two. The glass caps how bright the picture behind it may get (`cap`), which keeps text at 5:1 contrast or better even over pure white. Put panels that show together on one CanvasLayer: the engine copies the screen once per layer that has glass.
+"Midnight neon": nearly black glass with neon tubes round its edges, over a glowing net. `scripts/Look.gd` holds the colours, type sizes and controls, and `scripts/Glass.gd` with `art/glass.gdshader` makes the frosted panels, so new screens should be built from those two. The glass caps how bright the picture behind it may get (`cap`), which keeps text at 5:1 contrast or better even over pure white. Put panels that show together on one CanvasLayer: the engine copies the screen once per layer that has glass.
 
 The arena is close to black, and only light things are bright: `art/backdrop.gdshader` and the net's resting colours hold it down, and `tools/deepen_sprites.py` gave the ships and enemies their dark bodies.
 
-**HDR.** Colours in the arena may go past 1.0, and shots and sparks do. `art/post_fx.gdshader` is the only place that fits them to the screen, up to the shader global `hdr_peak`: 1.0 on an ordinary screen, more on an HDR one. `scripts/HdrOutput.gd` keeps that number in step with what the phone allows right now and with the player's HDR brightness setting. Panels and text stay at or below 1.0, apart from the main buttons' edges and the logo (`art/neon_light.gdshader`). On a desktop, `PIU_HDR=4` pretends the screen can go to four times white. `tools/ios/duo_headroom.cpp` works around Godot losing HDR on an opened iPhone Duo.
+**The lens.** The arena is drawn on a sheet that reaches past every edge of the screen, exactly as far as the lens bend can look, and `art/post_fx.gdshader` bends that sheet onto the screen. `scripts/Stage.gd` keeps the sheet, its size and its sharpness, which gives way before the frame rate does. The arena is on canvas layer bit 2; anything in it that sets `top_level` has to call `Stage.join` as well.
+
+**Glow.** The environment in `scenes/Main.tscn` adds up five sizes of blur, the small ones strongest, so light falls away exponentially from a hot core. The panels' tubes do the same in `art/glass.gdshader`. Menus take the arena down with `Main.dim`, never with a sheet over everything, so the display stays bright.
+
+**HDR.** Colours in the arena may go past 1.0, and shots and sparks do. `art/post_fx.gdshader` is the only place that fits them to the screen, up to the shader global `hdr_peak`: 1.0 on an ordinary screen, more on an HDR one. `scripts/HdrOutput.gd` keeps that number in step with what the phone allows right now and with the player's HDR brightness setting. Text and the glass itself stay at or below 1.0; the tubes round the panels and the logo (`art/neon_light.gdshader`) take a share of the extra light. On a desktop, `PIU_HDR=4` pretends the screen can go to four times white. `tools/ios/duo_headroom.cpp` works around Godot losing HDR on an opened iPhone Duo.
 
 Sprites, icons and the logo are in `art/neon/`. The typeface is Quicksand, under the SIL Open Font License (`art/fonts/Quicksand-OFL.txt`), which ships inside the app.
 

@@ -68,7 +68,7 @@ func _watch_shots() -> void:
 
 func take_damage(amount: float) -> void:
 	_health -= amount
-	modulate = Color(2.5, 2.5, 2.5)
+	modulate = Color(1.7, 1.7, 1.7)
 	if _health <= 0.0:
 		_die()
 	else:

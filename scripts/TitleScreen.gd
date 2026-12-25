@@ -19,9 +19,9 @@ func _ready() -> void:
 
 	var arcade := "Best  %s" % Look.commas(GameSession.high_score) if GameSession.high_score > 0 else "Pure score, one life"
 	var evolve := "Depth %d, best  %s" % [Evolve.best_depth, Look.commas(Evolve.best_score)] if Evolve.best_score > 0 else "Build your ship, come back stronger"
-	_mode("Arcade", arcade, "play", _start)
-	_mode("Evolve", evolve, "fusion", func(): get_tree().change_scene_to_file("res://scenes/Hangar.tscn"))
-	_settings = Look.button(Glass.frost(200.0), _open_settings)
+	_mode("Arcade", arcade, "play", Glass.MAIN_BLUE, _start)
+	_mode("Evolve", evolve, "fusion", Glass.MAIN, func(): get_tree().change_scene_to_file("res://scenes/Hangar.tscn"))
+	_settings = Look.button(Glass.frost(200.0, Glass.between(Look.TUBE_VIOLET, Look.TUBE_BLUE)), _open_settings)
 	_settings.tooltip_text = "Settings"
 	$UI.add_child(_settings)
 	var sliders := Look.icon("gear")
@@ -33,12 +33,12 @@ func _ready() -> void:
 	_layout()
 	ScreenLayout.changed.connect(_layout)
 
-func _mode(caption: String, line: String, icon: String, action: Callable) -> void:
-	var b := Look.button(Glass.frost(200.0, Glass.MAIN), action)
+func _mode(caption: String, line: String, icon: String, look: Dictionary, action: Callable) -> void:
+	var b := Look.button(Glass.frost(200.0, look), action)
 	$UI.add_child(b)
 	var i := Look.icon(icon)
 	var name := Look.label(caption, 60, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
-	var words := Look.label(line, 32, Look.SOFT, 700, HORIZONTAL_ALIGNMENT_LEFT)
+	var words := Look.label(line, 32, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
 	for c: Control in [i, name, words]:
 		b.add_child(c)
 	b.resized.connect(func():

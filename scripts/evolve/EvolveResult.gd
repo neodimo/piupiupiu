@@ -16,7 +16,7 @@ func _ready() -> void:
 	layer = 5
 	visible = false
 	_panel = ColorRect.new()
-	_panel.color = Look.SCRIM
+	_panel.color = Color.TRANSPARENT
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_panel)
 	_plate = Look.box(Glass.frost(Look.PANEL))
@@ -41,6 +41,7 @@ func show_run(run: EvolveRun, score: int, record: bool) -> void:
 	_pay.text = "+%d Sparks" % run.earned
 	_news.text = "\n".join(run.news.slice(0, 3))
 	visible = true
+	Main.instance.dim(Look.DIM)
 	_layout()
 	# A thumb that was steering must not press a button that appears under it.
 	for b in _buttons:

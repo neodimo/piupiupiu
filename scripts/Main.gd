@@ -8,6 +8,9 @@ static var instance: Main
 static var demo_mode: bool = false
 
 var _hud: Hud
+var _stage: Stage
+var _light: WorldEnvironment
+var _dimming: Tween
 var _bgm: AudioStreamPlayer
 var _echo: EchoTwin
 ## The Evolve run in progress, or null in Arcade.
@@ -26,11 +29,23 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	instance = self
+	# The arena is drawn on a sheet of its own; the glow belongs to that sheet.
+	visibility_layer = Stage.ARENA_BIT
+	_stage = Stage.new()
+	add_child(_stage)
+	_light = $WorldEnvironment
+	remove_child(_light)
+	_stage.view.add_child(_light)
+	_stage.lens = $PostFX/Screen.material
+	_stage.lens.set_shader_parameter("stage", _stage.view.get_texture())
+	_stage.lens.set_shader_parameter("dim", 0.0)
 	_apply_post_fx()
 	GameSession.reset()
 	GameSession.game_over.connect(_on_game_over)
 	GameSession.leveled_up.connect(_on_leveled_up)
-	add_child(Backdrop.new())
+	var backdrop := Backdrop.new()
+	backdrop.custom_viewport = _stage.view
+	add_child(backdrop)
 	_hud = $HUD/Hud
 	_hud.pause_button.pressed.connect($PauseMenu.open_menu)
 	_echo = EchoTwin.new()
@@ -51,10 +66,9 @@ func _ready() -> void:
 
 ## Push the dialable post-processing settings into the live environment + shader.
 func _apply_post_fx() -> void:
-	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
-	if we and we.environment:
-		we.environment.glow_intensity = Settings.fx_glow
-		we.environment.glow_bloom = Settings.fx_bloom
+	_light.environment.glow_intensity = Settings.fx_glow
+	_light.environment.glow_bloom = Settings.fx_bloom
+	_stage.set_lens(Settings.fx_lens_distortion, Settings.fx_aberration)
 	HdrOutput.apply()
 	var screen := get_node_or_null("PostFX/Screen") as ColorRect
 	if screen and screen.material:
@@ -66,6 +80,19 @@ func _apply_post_fx() -> void:
 		m.set_shader_parameter("contrast", Settings.fx_contrast)
 		m.set_shader_parameter("brightness", Settings.fx_brightness)
 		m.set_shader_parameter("lens_distortion", Settings.fx_lens_distortion)
+
+## Take the arena down while a menu is up. Only the arena: the display above it
+## stays bright, and so does the menu.
+func dim(amount: float) -> void:
+	if _dimming:
+		_dimming.kill()
+	var m := $PostFX/Screen.material as ShaderMaterial
+	_dimming = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_dimming.tween_property(m, "shader_parameter/dim", amount, 0.16)
+
+## Score, level and the rest, which step aside for a menu that needs the room.
+func show_display(on: bool) -> void:
+	$HUD.visible = on and not demo_mode
 
 func _start_music() -> void:
 	_bgm = AudioStreamPlayer.new()
@@ -100,6 +127,7 @@ func _on_game_over() -> void:
 		Settings.buzz(120)
 		evolve.finish()
 		return
+	dim(0.55)
 	_hud.show_result(GameSession.current_score, GameSession.high_score)
 	Settings.buzz(120)
 	get_tree().create_timer(3.0).timeout.connect(func(): get_tree().reload_current_scene())

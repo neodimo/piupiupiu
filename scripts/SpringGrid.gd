@@ -174,7 +174,7 @@ func _visible_cells() -> Rect2i:
 	var camera := get_viewport().get_camera_2d()
 	if camera == null:
 		return whole
-	var half: Vector2 = ScreenLayout.view * 0.5 / camera.zoom + Vector2.ONE * (max_swell + spacing * 2.0)
+	var half: Vector2 = ScreenLayout.view * 0.5 * Stage.over / camera.zoom + Vector2.ONE * (max_swell + spacing * 2.0)
 	var centre := to_local(camera.get_screen_center_position())
 	var first := Vector2i(((centre - half - _origin) / spacing).floor())
 	var last := Vector2i(((centre + half - _origin) / spacing).ceil())

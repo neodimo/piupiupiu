@@ -43,7 +43,7 @@ func _physics_process(delta: float) -> void:
 
 func take_damage(amount: float) -> void:
 	_health -= amount
-	modulate = Color(2, 2, 2)  # flash
+	modulate = Color(1.6, 1.6, 1.6)  # flash
 	if _health <= 0.0:
 		_die()
 	else:

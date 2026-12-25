@@ -15,11 +15,13 @@ func _ready() -> void:
 	for id: String in Kit.ABILITIES:
 		var open: bool = id in Evolve.starters
 		var c: Color = Kit.ABILITIES[id].color
-		var back := Glass.solid(200.0, Color(c, 0.40 if open else 0.10), Color(c, 0.12 if open else 0.04), Color(c.lightened(0.3), 0.9 if open else 0.35))
+		var v := Look.vivid(c)
+		var back := Glass.solid(200.0, Color(v.darkened(0.30), 0.96), Color(v.darkened(0.80), 0.96), v.lightened(0.3), 0.55, 0.3) if open \
+			else Glass.solid(200.0, Color(v.darkened(0.80), 0.80), Color(v.darkened(0.92), 0.80), Color(v, 0.45))
 		var b := Look.button(back, func(): picked.emit(id))
 		b.set_meta("round", true)
 		b.tooltip_text = Kit.ABILITIES[id].name
-		var i := Look.icon(Kit.ABILITIES[id].icon, Color(c.lightened(0.45), 1.0 if open else 0.45))
+		var i := Look.icon(Kit.ABILITIES[id].icon, Color(c.lightened(0.7), 1.0) if open else Color(c, 0.55))
 		b.add_child(i)
 		Look.fill(i, 10.0)
 		add_child(b)

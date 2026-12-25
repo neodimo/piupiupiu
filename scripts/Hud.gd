@@ -29,35 +29,35 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	_pill = Look.box(Glass.frost(60.0))
+	_pill = Look.box(Glass.frost(60.0, Glass.between(Look.TUBE_PINK, Look.TUBE_VIOLET)))
 	add_child(_pill)
 	_score = Look.label("0", 60, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
 	_pill.add_child(_score)
-	_chip = Look.box(Glass.solid(40.0, Look.PINK.darkened(0.12), Color("7a4ff0"), Color(1, 1, 1, 0.35), 0.30))
+	_chip = Look.box(Glass.solid(40.0, Color("e0218c"), Color("7a22e8"), Color(1.0, 0.72, 0.95, 0.9), 0.5, 0.3))
 	_pill.add_child(_chip)
 	_mult = Look.label("x1", 38)
 	_chip.add_child(_mult)
 	Look.fill(_mult)
 
-	_badge = Look.box(Glass.frost(60.0))
+	_badge = Look.box(Glass.frost(60.0, Glass.between(Look.TUBE_VIOLET, Look.TUBE_BLUE)))
 	add_child(_badge)
 	_level = Look.label("Level 0", 40)
 	_badge.add_child(_level)
 	Look.fill(_level)
 
-	pause_button = Look.button(Glass.frost(80.0), func(): pass)
+	pause_button = Look.button(Glass.frost(80.0, Glass.between(Look.TUBE_BLUE, Look.TUBE_BLUE)), func(): pass)
 	add_child(pause_button)
 	var bars := Look.icon("pause")
 	pause_button.add_child(bars)
 	Look.fill(bars, 12.0)
 
-	_bar = Look.box(Glass.frost(20.0, {"blur": 14.0}))
+	_bar = Look.box(Glass.frost(20.0, {"blur": 14.0, "rim_w": 3.0, "wash": 0.15}))
 	_bar.draw.connect(_draw_bar)
 	add_child(_bar)
 
-	_fps = Look.label("FPS  --", 26, Color(Look.BLUE, 0.85), 700, HORIZONTAL_ALIGNMENT_LEFT)
+	_fps = Look.label("FPS  --", 26, Color(Look.BLUE, 0.95), 700, HORIZONTAL_ALIGNMENT_LEFT)
 	add_child(_fps)
-	_version = Look.label("v%s" % ProjectSettings.get_setting("application/config/version"), 26, Color(Look.SOFT, 0.6), 700, HORIZONTAL_ALIGNMENT_RIGHT)
+	_version = Look.label("v%s" % ProjectSettings.get_setting("application/config/version"), 26, Color(Look.SOFT, 0.7), 700, HORIZONTAL_ALIGNMENT_RIGHT)
 	add_child(_version)
 
 	_flash = Look.label("", 52, Look.BLUE.lightened(0.45))
@@ -156,7 +156,14 @@ func _draw_bar() -> void:
 	var cols := PackedColorArray()
 	for i in STEPS + 1:
 		pts.append(Vector2(12.0 + w * i / STEPS, y))
-		cols.append(Look.BLUE.lerp(Look.PINK, float(i) / STEPS))
-	_bar.draw_polyline_colors(pts, cols, 12.0)
-	_bar.draw_circle(pts[0], 6.0, cols[0], true, -1.0, true)
-	_bar.draw_circle(pts[STEPS], 6.0, cols[STEPS], true, -1.0, true)
+		var t := pts[i].x / _bar.size.x
+		cols.append(Look.TUBE_PINK.lerp(Look.TUBE_VIOLET, t * 2.0) if t < 0.5 else Look.TUBE_VIOLET.lerp(Look.TUBE_BLUE, t * 2.0 - 1.0))
+	_bar.draw_circle(pts[0], 6.5, cols[0], true, -1.0, true)
+	_bar.draw_polyline_colors(pts, cols, 13.0)
+	# A hot thread along the middle, hottest at the end that is growing.
+	var core := PackedColorArray()
+	for i in STEPS + 1:
+		core.append(Color(1.0, 0.92, 1.0, lerpf(0.15, 0.95, pow(float(i) / STEPS, 3.0))))
+	_bar.draw_polyline_colors(pts, core, 5.0)
+	for k: Array in [[15.0, 0.25], [10.0, 0.6], [6.5, 1.0]]:
+		_bar.draw_circle(pts[STEPS], k[0], Color(cols[STEPS].lightened(k[1] * 0.85), k[1]), true, -1.0, true)

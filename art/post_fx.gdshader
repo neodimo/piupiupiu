@@ -9,7 +9,10 @@ shader_type canvas_item;
 // just below white, so nothing is cut off flat.
 
 global uniform float hdr_peak;
-uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;
+// The arena, drawn past every edge of the screen as far as the lens can look.
+uniform sampler2D stage : repeat_disable, filter_linear;
+uniform vec2 reach = vec2(1.0);
+uniform float dim = 0.0; // while a menu is up
 uniform float aberration : hint_range(0.0, 6.0) = 2.0;
 uniform float vignette_strength : hint_range(0.0, 1.0) = 0.55;
 uniform float grain : hint_range(0.0, 0.2) = 0.035;
@@ -33,13 +36,14 @@ void fragment() {
 	// pincushion-distort. Keep the edge sampling stable when pushed hard.
 	float r2 = dot(dir, dir);
 	vec2 lens_uv = vec2(0.5) + dir * (1.0 + lens_distortion * r2 * 3.0);
-	lens_uv = clamp(lens_uv, vec2(0.001), vec2(0.999));
 	// chromatic aberration grows toward the edges
 	vec2 off = dir * dist * aberration * 0.012;
 	vec3 col;
-	col.r = texture(screen_tex, lens_uv + off).r;
-	col.g = texture(screen_tex, lens_uv).g;
-	col.b = texture(screen_tex, lens_uv - off).b;
+	lens_uv = 0.5 + (lens_uv - 0.5) / reach;
+	off /= reach;
+	col.r = texture(stage, lens_uv + off).r;
+	col.g = texture(stage, lens_uv).g;
+	col.b = texture(stage, lens_uv - off).b;
 
 	float luminance = dot(col, vec3(0.2126, 0.7152, 0.0722));
 	col = max(mix(vec3(luminance), col, saturation), 0.0) * exp2(brightness * 4.0);
@@ -54,6 +58,7 @@ void fragment() {
 	float room = max(hdr_peak, 1.0) - KNEE;
 	vec3 over = max(col - KNEE, 0.0);
 	col = min(col, KNEE) + room * (1.0 - exp(-over * RISE / room));
+	col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), 0.25 * dim) * (1.0 - 0.78 * dim);
 	// animated grain
 	float n = fract(sin(dot(uv * (TIME * 60.0 + 1.0), vec2(12.9898, 78.233))) * 43758.5453);
 	col += (n - 0.5) * grain;

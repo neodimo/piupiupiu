@@ -7,6 +7,7 @@ const ICON := 58.0
 const GAP := 12.0
 
 var run: EvolveRun
+var _plate: Control
 var _row: Control
 var _sector: Label
 var _title: Label
@@ -16,6 +17,8 @@ var _tween: Tween
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate = Look.box(Glass.frost(44.0, Glass.between(Look.TUBE_PINK, Look.TUBE_VIOLET, {"rim_w": 3.0, "halo": 0.35})))
+	add_child(_plate)
 	_row = Look.box()
 	add_child(_row)
 	_sector = Look.label("", 34, Color(Look.INK, 0.9), 700, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -35,10 +38,10 @@ func _ready() -> void:
 func _layout() -> void:
 	var b := Hud.button_rect()
 	var safe: Rect2 = ScreenLayout.safe
-	ScreenLayout.place(_row, Rect2(safe.position.x + 40.0, b.end.y + 18.0, 560.0, ICON))
-	ScreenLayout.place(_sector, Rect2(b.end.x - 330.0, b.end.y + 20.0, 330.0, 50.0))
+	ScreenLayout.place(_row, Rect2(safe.position.x + 56.0, b.end.y + 28.0, 560.0, ICON))
+	ScreenLayout.place(_sector, Rect2(b.end.x - 330.0, b.end.y + 26.0, 330.0, 50.0))
 	var pane: Rect2 = ScreenLayout.info
-	var top := maxf(b.end.y + 130.0, pane.position.y + 40.0)
+	var top := maxf(b.end.y + 150.0, pane.position.y + 40.0)
 	ScreenLayout.place(_title, Rect2(pane.position.x, top, pane.size.x, 116.0))
 	ScreenLayout.place(_line, Rect2(pane.position.x, top + 118.0, pane.size.x, 56.0))
 
@@ -55,15 +58,17 @@ func refresh() -> void:
 		x += ICON + GAP + (34.0 if fused else 0.0)
 	x += 10.0
 	for id in run.build.cores():
-		_icon(id, x, Color(Look.SOFT, 0.75), 0)
+		_icon(id, x, Look.INK, 0)
 		x += ICON * 0.8 + 6.0
+	_plate.visible = x > 20.0
+	ScreenLayout.place(_plate, Rect2(_row.position - Vector2(22.0, 10.0), Vector2(x + 30.0, ICON + 32.0)))
 	if run.director != null:
 		_sector.text = "Sector %d" % run.director.sector
 
 func _icon(id: String, x: float, color: Color, level: int) -> void:
 	var core: bool = Kit.CORES.has(id)
 	var s := ICON * (0.72 if core else 1.0)
-	var i := Look.icon(Kit.info(id).icon, color.lightened(0.25))
+	var i := Look.icon(Kit.info(id).icon, color.lightened(0.35))
 	_row.add_child(i)
 	ScreenLayout.place(i, Rect2(x, (ICON - s) * 0.5, s, s))
 	if level > 0:
