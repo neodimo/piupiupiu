@@ -11,7 +11,7 @@ const BACKUP := "user://evolve.bak"
 const _FRESH := "user://evolve.new"
 ## A second set of progress, put aside while the other one is played.
 const OTHER := "user://evolve_other.cfg"
-const _KEYS := ["sparks", "owned", "depth", "depth_open", "starter", "starters", "found", "best_score", "best_sector", "best_depth", "runs", "opened", "shop"]
+const _KEYS := ["sparks", "owned", "depth", "depth_open", "starter", "starters", "found", "best_score", "best_sector", "best_depth", "runs", "opened", "shop", "taught"]
 ## Files from before abilities opened one by one have version 1.
 const _VERSION := 2
 const _OLD_STARTERS: Array[String] = ["fan", "drones", "wake"]
@@ -32,6 +32,8 @@ var best_depth := 1
 var runs := 0
 var opened := 0                 # steps of Kit.OPENS behind the player
 var shop := false               # whether Sparks and upgrades have been met
+## Whether the opening has been played to its end. It starts by itself until then.
+var taught := false
 ## True for someone who played before abilities opened one by one: they keep
 ## everything, and the Hangar asks once whether they want to see the new start.
 var ask := false
@@ -88,6 +90,7 @@ func _blank() -> void:
 	runs = 0
 	opened = 0
 	shop = false
+	taught = false
 	ask = false
 
 # --- two sets of progress ------------------------------------------------------------
@@ -209,6 +212,7 @@ func load_all() -> void:
 	# Whoever has played before keeps everything open.
 	var veteran := old and (runs > 0 or sparks > 0 or not owned.is_empty())
 	opened = Kit.OPENS.size() if veteran else clampi(_number(cfg, "opened", 0), 0, Kit.OPENS.size())
+	taught = cfg.get_value("evolve", "taught", false) == true
 	shop = veteran or cfg.get_value("evolve", "shop", false) == true
 	ask = veteran or cfg.get_value("evolve", "ask", false) == true
 	starters.assign(_OLD_STARTERS if veteran else ["fan"])

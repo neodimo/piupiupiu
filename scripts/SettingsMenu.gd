@@ -144,6 +144,12 @@ func _evolve_rows(rows: VBoxContainer) -> void:
 			c.queue_free()
 		_evolve_rows.call_deferred(rows))
 	change.custom_minimum_size = Vector2(0, 112)
+	var again := Look.pill("Play the opening", "play", func():
+		Settings.save_settings()
+		Evolve.taught = false
+		Evolve.launch())
+	again.custom_minimum_size = Vector2(0, 112)
+	rows.add_child(again)
 	rows.add_child(say)
 	rows.add_child(change)
 

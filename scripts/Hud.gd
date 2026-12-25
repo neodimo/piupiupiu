@@ -80,6 +80,14 @@ func _ready() -> void:
 	ScreenLayout.changed.connect(_layout)
 	_on_score(GameSession.current_score, GameSession.multiplier)
 
+## Evolve shows its progress in its own way and does without the level's number.
+func plain(on: bool) -> void:
+	_badge.visible = not on
+
+## Everything but the pause button, for a run that starts with an empty screen.
+func parts() -> Array:
+	return [_pill, _badge, _bar, _fps, _version]
+
 func _process(delta: float) -> void:
 	# Four times a second: legible on the phone, next to no redrawing.
 	_fps_time += delta

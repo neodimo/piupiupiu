@@ -64,7 +64,7 @@ func _check_screen(screen: String) -> void:
 func _check_evolve(screen: String) -> void:
 	var evolve := root.get_node("Evolve")
 	var kept := {}
-	for key in ["sparks", "owned", "depth", "depth_open", "starter", "starters", "found", "best_score", "best_sector", "best_depth", "runs", "opened", "shop", "ask"]:
+	for key in ["sparks", "owned", "depth", "depth_open", "starter", "starters", "found", "best_score", "best_sector", "best_depth", "runs", "opened", "shop", "ask", "taught"]:
 		kept[key] = evolve.get(key)
 	# someone new: the Hangar with next to nothing in it, and the first cards
 	evolve._blank()
@@ -92,14 +92,19 @@ func _check_evolve(screen: String) -> void:
 	var first := await _open_game()
 	await create_timer(0.8).timeout
 	await _inspect(screen, "evolve_new")
-	first.evolve.director.clock = 20.0
-	first.evolve._on_level(1)
+	first.evolve.first_cards()
 	await _inspect(screen, "cards_new")
 	first.evolve.cards.done()
+	first.evolve.hud.wake()
+	first.evolve.hud.present("fusions", "Fusions", Color.WHITE)
+	await create_timer(0.5).timeout
+	await _inspect(screen, "evolve_unlock")
+	first.evolve.hud.hush()
 	first.evolve.finish()
 	await _inspect(screen, "result_new")
 	evolve.on = false
 	evolve._blank()
+	evolve.taught = true
 	evolve.opened = Kit.OPENS.size()
 	evolve.shop = true
 	evolve.starters.assign(["fan", "drones", "wake"])
@@ -125,7 +130,7 @@ func _check_evolve(screen: String) -> void:
 	var run: Node = game.evolve
 	for id: String in ["fan", "fan", "lance", "lance", "lance", "prism", "nova", "twin", "wake", "amplify", "reach", "glass"]:
 		run._gain(id)
-	run.hud.toast("The Warden", "Lightning links your shots into a moving wall", Color.WHITE)
+	run.hud.toast("Stormfront", Color.WHITE)
 	await create_timer(0.8).timeout
 	_check_camera(screen, game)
 	await _inspect(screen, "evolve_play")
@@ -137,7 +142,8 @@ func _check_evolve(screen: String) -> void:
 	run.cards.present(typed, run.build, 1)
 	await _inspect(screen, "cards_three")
 	run.cards.done()
-	run.news.assign(["Difficulty 13 is open", "You can now start a run with Echo Twin", "New fusion: Stormfront"])
+	run.news.assign(["stormfront"])
+	run.opened.assign(["echo", "glass"])
 	root.get_node("GameSession").current_score = 98765432
 	run.finish()
 	await _inspect(screen, "result")

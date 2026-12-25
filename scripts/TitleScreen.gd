@@ -84,9 +84,9 @@ func _open_settings() -> void:
 	Main.demo_mode = false
 	get_tree().change_scene_to_file("res://scenes/Settings.tscn")
 
-## The first run comes before anything there is to read or choose.
+## The opening comes before anything there is to choose.
 func _evolve() -> void:
-	if Evolve.runs == 0:
+	if not Evolve.taught:
 		Evolve.launch()
 	else:
 		get_tree().change_scene_to_file("res://scenes/Hangar.tscn")

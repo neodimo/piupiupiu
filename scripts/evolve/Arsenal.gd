@@ -28,7 +28,7 @@ class Shot:
 	var damage := 50.0
 	var pierce := 0
 	var life := 1.1
-	var long := 15.0
+	var long := 22.0
 	var tint := Color(0.75, 1.5, 2.2)
 	var splits := false
 	var gone := false
@@ -86,6 +86,14 @@ var fire_period := 0.14
 var hull := 3
 var hull_most := 3
 var second_wind := false
+## A new ability's own moment: for this long it works alone, and everything that
+## moves is held back, so it can be seen what it does.
+var solo := ""
+var solo_for := 0.0
+var lull := 0.0
+var quiet := false               # the gun holds its fire
+## When each ability last did something, for the display.
+var acts := {}
 var safe_for := 0.0              # seconds left in which nothing can hurt the ship
 var seeds: Array[Seed] = []
 ## Damage dealt by each ability, for balance runs.
@@ -144,6 +152,9 @@ func refresh() -> void:
 	ready_rate = (1.0 + 0.16 * build.level("haste")) * (1.0 + 0.04 * Evolve.has("haste"))
 	fire_period = 0.14 / (1.0 + 0.18 * build.level("overcharge"))
 	var wake := build.level("wake")
+	if grid != null:
+		grid.paint_sheet = 0.20 if wake > 0 else 0.06
+	ship.soften(1.0 if wake > 0 else 0.4)
 	if wake > 0 and grid != null:
 		grid.paint_time = 1.0 + 0.22 * wake
 		if build.has("black_ice"):
@@ -151,9 +162,29 @@ func refresh() -> void:
 		else:
 			grid.paint_colors = PackedColorArray([Color(1.00, 0.36, 0.14), Color(1.35, 0.42, 0.18), Color(1.40, 0.32, 0.42), Color(1.05, 0.40, 1.20), Color(0.62, 1.25, 1.70)])
 
+## Show a new ability by itself.
+func show_off(id: String, seconds: float) -> void:
+	solo = id
+	solo_for = seconds
+	lull = maxf(lull, seconds)
+	safe_for = maxf(safe_for, seconds + 0.5)
+	_dart_rest = 0.25
+	_nova_rest = 0.3
+	_pit_rest = 0.2
+	for k in _drone_rest.size():
+		_drone_rest[k] = 0.15 + 0.1 * k
+
+## Whether an ability may work right now, or another one has the stage.
+func _may(id: String) -> bool:
+	return solo_for <= 0.0 or solo == id
+
+func _act(id: String) -> void:
+	acts[id] = _clock
+
+## Without Wake the ship's colour stays a thin glow, or it would hide the shots.
 func paint_width() -> float:
 	var wake := build.level("wake")
-	return 1.0 if wake == 0 else (1.0 + 0.06 * wake) * sqrt(reach) * (1.55 if burning() and build.has("sunstreak") else 1.0)
+	return 0.62 if wake == 0 else (1.0 + 0.06 * wake) * sqrt(reach) * (1.55 if burning() and build.has("sunstreak") else 1.0)
 
 func burning() -> bool:
 	return _lit > 0.0
@@ -162,6 +193,8 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	var was_safe := safe_for > 0.0 or burning()
 	safe_for = maxf(0.0, safe_for - delta)
+	solo_for = maxf(0.0, solo_for - delta)
+	lull = maxf(0.0, lull - delta)
 	_gather()
 	if ship.is_alive():
 		_move_foes(delta)
@@ -265,6 +298,8 @@ func hurt(i: int, damage: float, by: String) -> void:
 	if cold > 0 and _at[i].distance_to(ship.global_position) < _frost_r():
 		damage *= 1.0 + 0.08 * cold
 	tally[by] = tally.get(by, 0.0) + damage
+	if by in ["halo", "frost", "wake", "comet"]:
+		_act(by)
 	e.take_damage(damage)
 	if e.is_queued_for_deletion():
 		_gone[i] = 1
@@ -311,8 +346,10 @@ func _move_foes(delta: float) -> void:
 		if _ice[id] <= 0.0:
 			_ice.erase(id)
 	var cold := build.level("frost")
-	if cold == 0 and _ice.is_empty():
+	if cold == 0 and _ice.is_empty() and lull <= 0.0:
 		return
+	# The hold lets go smoothly.
+	var held := lerpf(1.0, 0.22, smoothstep(0.0, 0.7, lull))
 	var keep := 1.0 - (0.28 + 0.08 * cold) if cold > 0 else 1.0
 	var r := _frost_r()
 	for i in _foes.size():
@@ -321,6 +358,7 @@ func _move_foes(delta: float) -> void:
 			part = 0.05
 		elif cold > 0 and _at[i].distance_to(ship.global_position) < r:
 			part = maxf(keep, 0.7) if _is_boss(i) else keep
+		part *= held
 		if part < 1.0 and _was.has(_id[i]):
 			_place(i, (_was[_id[i]] as Vector2).lerp(_at[i], part))
 
@@ -339,7 +377,15 @@ func _remember() -> void:
 ## One volley at the enemy nearest to `from`. The twin fires these too, so the
 ## whole gun build counts double with it.
 func volley(from: Vector2, share := 1.0) -> void:
+	var mirrored := twin != null and twin.is_up() and from.distance_to(twin.at()) < 1.0
+	if quiet or not (_may("fan") or _may("lance") or _may("arc") or solo == "twin" and mirrored):
+		return
 	var prey := ship._nearest_enemy_to(from)
+	if prey == null:   # nothing to shoot at, so it is plain what the shots are for
+		return
+	_act("twin" if mirrored else "fan")
+	if not mirrored:
+		_act("lance")
 	var ahead := (prey.global_position - from).normalized() if prey != null else Vector2.UP
 	var count := 1 + build.level("fan")
 	var lance := build.level("lance")
@@ -350,7 +396,7 @@ func volley(from: Vector2, share := 1.0) -> void:
 		s.dir = ahead.rotated((i - (count - 1) * 0.5) * 0.13)
 		s.damage = 50.0 * share * (1.0 + 0.10 * lance) * FAN_SHARE[count - 1]
 		s.pierce = maxi([0, 1, 2, 3, 4, 5][lance], 2 if build.has("stormfront") else 0)
-		s.long = 15.0 + 11.0 * lance
+		s.long = 24.0 + 11.0 * lance
 		if lance > 0:
 			s.speed = 3000.0
 			s.tint = Color(0.55, 1.65, 1.75)
@@ -432,6 +478,7 @@ func _strike(s: Shot, i: int, fresh: Array[Shot]) -> void:
 		s.pierce -= 1
 
 func _chain(from: int) -> void:
+	_act("arc")
 	var lv := build.level("arc")
 	var seen := {_id[from]: true}
 	var p := _at[from]
@@ -481,10 +528,11 @@ func _fly_walls() -> void:
 
 func _launch_darts(delta: float) -> void:
 	var lv := build.level("seekers")
-	if lv == 0:
+	if lv == 0 or not _may("seekers"):
 		return
 	_dart_rest -= delta * ready_rate
 	if _dart_rest <= 0.0:
+		_act("seekers")
 		_dart_rest = 1.25 if build.has("threader") else 1.6
 		var back := -ship.heading()
 		var count: int = [0, 2, 3, 4, 6, 8][lv]
@@ -540,7 +588,7 @@ func _fly_darts(delta: float) -> void:
 ## nothing can hurt it, and it goes out with a blast.
 func _comet(delta: float) -> void:
 	var lv := build.level("comet")
-	if lv == 0:
+	if lv == 0 or not _may("comet"):
 		return
 	if _lit > 0.0:
 		_lit -= delta
@@ -573,7 +621,7 @@ func _halo(delta: float) -> void:
 	var wild := burning() and build.has("pinwheel")
 	_blade_grow = move_toward(_blade_grow, 2.05 if wild else 1.0, delta * 5.0)
 	var count := blade_count()
-	if count == 0:
+	if count == 0 or not _may("halo"):
 		return
 	var ring := blade_ring()
 	var bite := (30.0 + 2.0 * build.level("halo")) * sqrt(reach) * (1.5 if wild else 1.0)
@@ -611,8 +659,9 @@ func _drones(delta: float) -> void:
 		if _drone_rest[k] <= 0.0:
 			_drone_rest[k] = fire_period * 3.0
 			var from := drone_at(k)
-			var i := _nearest(from, 1500.0)
+			var i := _nearest(from, 1500.0) if _may("drones") and (not quiet or solo_for > 0.0) else -1
 			if i >= 0:
+				_act("drones")
 				var s := Shot.new()
 				s.at = from
 				s.dir = (_at[i] - from).normalized()
@@ -627,12 +676,13 @@ func _drones(delta: float) -> void:
 
 func _nova(delta: float) -> void:
 	var lv := build.level("nova")
-	if lv == 0:
+	if lv == 0 or not _may("nova"):
 		return
 	_nova_rest -= delta * ready_rate
 	if _nova_rest > 0.0:
 		return
 	_nova_rest = [0.0, 3.1, 3.1, 2.7, 2.7, 2.3][lv]
+	_act("nova")
 	_wave(ship.global_position, lv)
 	if build.has("duet") and twin != null and twin.is_up():
 		_wave(twin.at(), lv)
@@ -667,11 +717,12 @@ func _grow_waves(delta: float) -> void:
 
 func _well(delta: float) -> void:
 	var lv := build.level("well")
-	if lv == 0:
+	if lv == 0 or not _may("well"):
 		return
 	_pit_rest -= delta * ready_rate
 	if _pit_rest > 0.0 or _foes.is_empty():
 		return
+	_act("well")
 	_pit_rest = [0.0, 5.2, 5.2, 4.2, 4.2, 4.0][lv]
 	for n in (2 if lv >= 5 else 1):
 		var p := Pit.new()
@@ -894,8 +945,12 @@ class Front extends Node2D:
 			pts.append(d.at - way * 26.0)
 			pts.append(d.at + way * 9.0)
 			tones.append(Color(2.0, 0.85, 1.6))
+		# A dark edge, the colour, and a white core: a shot has to stand out from
+		# the net, the sparks and everything else that is lit.
 		if not pts.is_empty():
-			draw_multiline_colors(pts, tones, 7.0, true)
+			draw_multiline(pts, Color(0.0, 0.0, 0.03, 0.62), 21.0)
+			draw_multiline_colors(pts, tones, 12.0, true)
+			draw_multiline(pts, Color(2.6, 2.6, 2.6), 4.5, true)
 		pts = PackedVector2Array()
 		tones = PackedColorArray()
 		for w in a._walls:

@@ -77,6 +77,11 @@ func _needed(from: int) -> int:
 		return roundi(15.0 + 10.0 * from + 0.8 * from * from)
 	return FIRST_LEVEL + from * LEVEL_STEP
 
+## Set how many kills the next level takes.
+func bar(kills: int) -> void:
+	_exp_required = kills
+	exp_changed.emit(exp, _exp_required, level)
+
 func _add_exp(amount: int) -> void:
 	exp += amount
 	if exp >= _exp_required:

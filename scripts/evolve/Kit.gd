@@ -11,8 +11,9 @@ const CORE_SLOTS := 3
 const ABILITY_MAX := 5
 const FUSE_AT := 3
 
-## In wheel order. `line` says what the first level does, to someone who has never
-## played. `up` says what each level after it changes. The numbers are Arsenal's.
+## In wheel order. The screen shows what these do (Demo.gd) and does not say it.
+## The words are for screen readers: `line` is the first level and `up` what each
+## one after it changes. The numbers are Arsenal's.
 const ABILITIES := {
 	"fan": {"name": "Fan", "icon": "fan", "color": Color("5fd4ff"), "line": "Fire 2 shots at once instead of 1",
 		"up": ["Fire 3 shots at once, up from 2", "Fire 4 shots at once, up from 3", "Fire 5 shots at once, up from 4", "Fire 6 shots at once, up from 5"]},
@@ -93,19 +94,19 @@ const FIRST: Array[String] = ["fan", "drones", "halo"]
 ## of its ability.
 const OPENS := [
 	{"ids": ["seekers"]},
-	{"ids": ["overcharge", "plating"], "name": "Boosts", "line": "Simple cards that help your whole ship"},
+	{"ids": ["overcharge", "plating"], "name": "Boosts", "scene": "boosts", "icon": "overcharge", "line": "Simple cards that help your whole ship"},
 	{"ids": ["nova"]},
-	{"ids": [], "name": "Fusions", "line": "Some pairs of abilities can now combine"},
+	{"ids": [], "name": "Fusions", "scene": "fusions", "icon": "fusion", "line": "Some pairs of abilities can now combine"},
 	{"ids": ["lance"]},
-	{"ids": [], "name": "Other cards", "line": "Once a run, you can ask for different cards"},
+	{"ids": [], "name": "Other cards", "scene": "other_cards", "icon": "dice", "line": "Once a run, you can ask for different cards"},
 	{"ids": ["frost"]},
 	{"ids": ["wake"]},
-	{"ids": ["amplify", "reach", "magnet"], "name": "More boosts", "line": "Damage, reach and faster levels"},
+	{"ids": ["amplify", "reach", "magnet"], "name": "More boosts", "scene": "more_boosts", "icon": "amplify", "line": "Damage, reach and faster levels"},
 	{"ids": ["arc"]},
 	{"ids": ["comet"]},
 	{"ids": ["well"]},
 	{"ids": ["twin"]},
-	{"ids": ["haste", "glass", "beacon"], "name": "Risky boosts", "line": "Some give a lot and take something back"},
+	{"ids": ["haste", "glass", "beacon"], "name": "Risky boosts", "scene": "risky_boosts", "icon": "glass", "line": "Some give a lot and take something back"},
 ]
 const OPENS_A_RUN := 2
 ## How many steps have to be behind a player before these two come up at all.

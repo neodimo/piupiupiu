@@ -5,7 +5,12 @@ extends Node2D
 
 signal taken
 
+var what := ""
 var _age := 0.0
+
+func _ready() -> void:
+	if what != "":
+		add_child(Gift.of(what, 70.0))
 
 func _physics_process(delta: float) -> void:
 	_age += delta
@@ -25,5 +30,7 @@ func _draw() -> void:
 	var pts := PackedVector2Array()
 	for k in 9:
 		pts.append(Vector2.from_angle(_age * 1.4 + TAU * k / 8.0) * (40.0 if k % 2 == 0 else 15.0) * beat)
-	draw_polyline(pts, Color(2.4, 1.7, 0.6), 6.0, true)
-	draw_circle(Vector2.ZERO, 7.0, Color(2.5, 2.2, 1.5), true, -1.0, true)
+	if what == "":
+		draw_polyline(pts, Color(2.4, 1.7, 0.6), 6.0, true)
+	if what == "":
+		draw_circle(Vector2.ZERO, 7.0, Color(2.5, 2.2, 1.5), true, -1.0, true)

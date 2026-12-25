@@ -12,8 +12,8 @@ var _shop: Control
 var _wheel: Wheel
 var _words: Control
 var _name: Label
-var _line: Label
-var _mix: Label
+var _scene: Demo
+var _extra: Control              # whether it can start a run, and what it combines with
 var _depth: Label
 var _depth_line: Label
 var _less: Button
@@ -85,14 +85,9 @@ func _build_home() -> void:
 	_words = Look.box(Glass.frost(Look.CARD))
 	_home.add_child(_words)
 	_name = Look.label("", 54)
-	_line = Look.label("", 36, Look.SOFT)
-	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_line.clip_text = true
-	_line.add_theme_constant_override("line_spacing", -4)
-	_mix = Look.label("", 32, Look.BLUE.lightened(0.5))
-	_mix.add_theme_constant_override("line_spacing", 0)
-	for l: Label in [_name, _line, _mix]:
-		_words.add_child(l)
+	_extra = Look.box()
+	_words.add_child(_name)
+	_words.add_child(_extra)
 	_depth_plate = Look.box(Glass.frost(Look.CARD))
 	_home.add_child(_depth_plate)
 	_depth = Look.label("", 52)
@@ -224,37 +219,34 @@ func _on_picked(id: String) -> void:
 		Evolve.save()
 	_read(id)
 
-## Tell what an ability is and what it fuses into. Fusions that have not been
-## found yet keep their names to themselves.
+## Show what an ability does and, in small pictures under it, whether it can start
+## a run (the arrow lights up once it has been to level 5) and what it combines
+## with, once the player has met that.
 func _read(id: String) -> void:
 	_wheel.chosen = id
+	if _scene != null:
+		_scene.queue_free()
+	_scene = Demo.of(id if id != "" else "locked")
+	_words.add_child(_scene)
+	for c in _extra.get_children():
+		c.free()
 	if id == "":
-		_name.text = "More to come"
-		_name.add_theme_color_override("font_color", Look.INK)
+		_name.text = ""
 		(_words.get_child(0) as Glass).relight(Look.TUBE_VIOLET)
-		_line.text = "Clear sectors to open it, up to %d things a run" % Kit.OPENS_A_RUN
-		_mix.text = ""
 		_layout_words()
 		return
 	var open: bool = id in Evolve.starters
+	var color: Color = Kit.ABILITIES[id].color
 	_name.text = Kit.ABILITIES[id].name
-	_name.add_theme_color_override("font_color", (Kit.ABILITIES[id].color as Color).lightened(0.4))
-	(_words.get_child(0) as Glass).relight(Kit.ABILITIES[id].color)
-	_line.text = Kit.ABILITIES[id].line
-	var parts: Array[String] = ["Your ship starts with this" if id == Evolve.starter else "Get it to level 5 to start with it"]
+	_name.add_theme_color_override("font_color", color.lightened(0.4))
+	(_words.get_child(0) as Glass).relight(color)
+	var dots := Pips.of(Kit.ABILITY_MAX if open else 0, Kit.ABILITY_MAX, color, 7.0)
+	_extra.add_child(dots)
+	_extra.add_child(Look.icon("play", Color(1, 1, 1, 1.0) if open else Color(1, 1, 1, 0.3)))
 	var shut := Evolve.shut()
-	var others: Array[String] = []
 	for n: String in Kit.neighbours(id):
-		var f := Kit.fusion_of(id, n)
-		if not Evolve.can_fuse() or shut.has(n):
-			continue
-		if f in Evolve.found:
-			parts.append("With %s it becomes %s" % [Kit.ABILITIES[n].name, Kit.FUSIONS[f].name])
-		else:
-			others.append(Kit.ABILITIES[n].name)
-	if not others.is_empty():
-		parts.append("Can combine with %s" % " or ".join(others))
-	_mix.text = "\n".join(parts)
+		if Evolve.can_fuse() and not shut.has(n):
+			_extra.add_child(CardMenu.Mate.of(n, Kit.fusion_of(id, n) in Evolve.found))
 	_layout_words()
 
 func _refresh() -> void:
@@ -381,27 +373,34 @@ func _layout_offer() -> void:
 	ScreenLayout.place(_keep, Rect2(list.position + Vector2(0, TALL + 24.0), Vector2(list.size.x, TALL)))
 
 func _layout_words() -> void:
-	var w := _words.size.x - 40.0
-	if w <= 0.0:
+	var area := _words.size
+	if area.x <= 60.0:
 		return
-	Look.fit(_name, w, 54)
-	var size := 36
-	while size > 24 and Look.font().get_multiline_string_size(_line.text, HORIZONTAL_ALIGNMENT_LEFT, w, size).y > 94.0:
-		size -= 1
-	_line.add_theme_font_size_override("font_size", size)
-	var high := Look.font().get_multiline_string_size(_line.text, HORIZONTAL_ALIGNMENT_LEFT, w, size).y
-	var small := 32
-	# Inside the ring the lowest lines have the abilities close on either side.
-	var tight := 1.0 if _words.get_child(0).visible else 0.8
-	for part in _mix.text.split("\n"):
-		while small > 22 and Look.font().get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x > w * tight:
-			small -= 1
-	_mix.add_theme_font_size_override("font_size", small)
-	var low := 0.0 if _mix.text == "" else small * 1.3 * _mix.text.split("\n").size() + 6.0
-	var top := (_words.size.y - 70.0 - high - low - 10.0) * 0.5
-	ScreenLayout.place(_name, Rect2(20.0, top, w, 68.0))
-	ScreenLayout.place(_line, Rect2(20.0, top + 70.0, w, high))
-	ScreenLayout.place(_mix, Rect2(20.0, top + 78.0 + high, w, low))
+	var kids := _extra.get_children()
+	const M := 62.0
+	if _words.get_child(0).visible:   # beside each other, like the cards
+		var side := clampf(area.x * 0.36, 230.0, 330.0)
+		ScreenLayout.place(_scene, Rect2(22.0, 22.0, area.x - side - 44.0, area.y - 44.0))
+		var x := area.x - side + 6.0
+		Look.fit(_name, side - 30.0, 50)
+		ScreenLayout.place(_name, Rect2(x, 40.0, side - 30.0, 64.0))
+		ScreenLayout.place(_extra, Rect2(x, 116.0, side - 30.0, 150.0))
+		if not kids.is_empty():
+			ScreenLayout.place(kids[0], Rect2(8.0, 0.0, (kids[0] as Pips).wide(), 46.0))
+			ScreenLayout.place(kids[1], Rect2((kids[0] as Pips).wide() + 22.0, 0.0, 46.0, 46.0))
+		for k in range(2, kids.size()):
+			ScreenLayout.place(kids[k], Rect2((k - 2) * (M + 40.0) - 6.0, 72.0, M + 34.0, M))
+	else:   # one above the other, inside the ring
+		Look.fit(_name, area.x - 40.0, 46)
+		ScreenLayout.place(_name, Rect2(20.0, 0.0, area.x - 40.0, 56.0))
+		ScreenLayout.place(_scene, Rect2(0.0, 60.0, area.x, 150.0))
+		var wide := 150.0 + (M * 0.8 + 30.0) * maxi(0, kids.size() - 2)
+		ScreenLayout.place(_extra, Rect2((area.x - wide) * 0.5, 224.0, wide, 56.0))
+		if not kids.is_empty():
+			ScreenLayout.place(kids[0], Rect2(0.0, 4.0, (kids[0] as Pips).wide(), 44.0))
+			ScreenLayout.place(kids[1], Rect2((kids[0] as Pips).wide() + 10.0, 4.0, 42.0, 42.0))
+		for k in range(2, kids.size()):
+			ScreenLayout.place(kids[k], Rect2(150.0 + (k - 2) * (M * 0.8 + 30.0), 0.0, M * 0.8 + 28.0, M * 0.8))
 
 func _layout_shop(head: Rect2, sideways: bool) -> void:
 	var safe: Rect2 = ScreenLayout.safe

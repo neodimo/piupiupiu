@@ -180,6 +180,10 @@ func _autopilot(delta: float) -> void:
 func _fire() -> void:
 	fire_volley(global_position, 1.0, true)
 
+## How strong the ribbon behind the ship is.
+func soften(amount: float) -> void:
+	_trail.strength = amount
+
 func is_alive() -> bool:
 	return _alive
 
@@ -296,6 +300,7 @@ class PlayerTrail extends Node2D:
 	const MAX_AGE := 0.75
 	const SAMPLE_TIME := 0.016
 	const MAX_POINTS := 54
+	var strength := 1.0
 	var _points: Array[Vector2] = []
 	var _ages: Array[float] = []
 	var _sample_timer := 0.0
@@ -319,8 +324,8 @@ class PlayerTrail extends Node2D:
 			return
 		for i in _points.size() - 1:
 			var t := clampf(_ages[i] / MAX_AGE, 0.0, 1.0)
-			var alpha := pow(1.0 - t, 1.55)
-			var width := lerpf(26.0, 1.5, t)
+			var alpha := pow(1.0 - t, 1.55) * strength
+			var width := lerpf(26.0, 1.5, t) * lerpf(0.6, 1.0, strength)
 			var color := Color(0.55 + t, 0.95 - t * 0.55, 1.75, alpha * 0.6)
 			# Round joints keep the ribbon smooth through a tight turn.
 			draw_circle(_points[i], width * 0.5, color, true, -1.0, true)
