@@ -184,7 +184,10 @@ func _first_run() -> void:
 	await _wait(0.5)
 	var run: EvolveRun = tree.current_scene.evolve
 	_is(run != null and run.build.level("fan") == 1 and run.swaps == 0, "the first run does not start at once")
+	run.director.clock = EvolveRun.FIRST_CARDS - 0.3
 	GameSession.add_points(10, 60)
+	_is(not run.cards.visible, "the first cards came before it was said how to steer")
+	await _wait(0.5)
 	_is(run.cards.visible and run.cards._cards.size() == 2 and not run.cards._swap.visible, "the first cards are not two, without a swap")
 	for c in run.cards._cards:
 		_is(c.get_meta("id") in Kit.FIRST, "the first cards hold more than the first three abilities")

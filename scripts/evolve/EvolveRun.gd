@@ -4,6 +4,7 @@ extends Node
 ## screens, and puts away what lasts as soon as it is earned.
 
 const REPAIR_SPARKS := 6
+const FIRST_CARDS := 7.0         # seconds into the very first run
 
 var build := Build.new()
 var arsenal: Arsenal
@@ -109,7 +110,13 @@ func _on_kill() -> void:
 
 func _on_level(_level: int) -> void:
 	_picks += 1
-	if _picks == 1:
+	if _picks > 1:
+		return
+	# The very first cards wait until it has been said how to steer.
+	var wait := FIRST_CARDS - director.clock if Evolve.runs == 1 and director.sector == 1 else 0.0
+	if wait > 0.0:
+		get_tree().create_timer(wait, false).timeout.connect(_deal)
+	else:
 		_deal()
 
 func _deal() -> void:
