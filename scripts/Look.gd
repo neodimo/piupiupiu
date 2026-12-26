@@ -16,7 +16,7 @@ const TUBE_PINK := Color("ff3da8")
 const TUBE_VIOLET := Color("9a4dff")
 const TUBE_BLUE := Color("2fb4ff")
 ## How far a menu takes the arena down.
-const DIM := 0.62
+const DIM := 0.42
 
 const TITLE := 96
 const BUTTON := 50

@@ -56,7 +56,7 @@ void fragment() {
 	// Fit the bright end to the screen. Each colour on its own, so the hottest
 	// light turns towards white the way real neon does.
 	// Behind a menu nothing may outshine the menu, so the HDR room closes too.
-	float room = mix(max(hdr_peak, 1.0), 1.0, clamp(dim * 1.6, 0.0, 1.0)) - KNEE;
+	float room = mix(max(hdr_peak, 1.0), 1.0, clamp(dim * 2.4, 0.0, 1.0)) - KNEE;
 	vec3 over = max(col - KNEE, 0.0);
 	col = min(col, KNEE) + room * (1.0 - exp(-over * RISE / room));
 	col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), 0.25 * dim) * (1.0 - 0.78 * dim);

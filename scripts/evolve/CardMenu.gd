@@ -92,7 +92,7 @@ func _add(id: String, build: Build) -> void:
 	var next := build.level(id) + 1
 	var back := Glass.inset(Look.PANEL - EDGE, color)
 	if fusion:   # the rare one: filled with its colour
-		back = Glass.solid(Look.PANEL - EDGE, Look.deep(color, 0.20), Look.deep(color, 0.09), Color(color.lightened(0.7), 1.0), 0.3, 0.15)
+		back = Glass.solid(Look.PANEL - EDGE, Color(Look.deep(color, 0.20), 0.60), Color(Look.deep(color, 0.09), 0.50), Color(color.lightened(0.7), 1.0), 0.3, 0.15)
 	var card := Look.button(back, func():
 		if _awake():
 			chosen.emit(id))

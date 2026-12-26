@@ -98,7 +98,7 @@ func _draw() -> void:
 
 ## A dark piece of the net, so the toy reads on any glass.
 func _floor() -> void:
-	draw_rect(Rect2(0, 0, _w, TALL), Color(0.015, 0.005, 0.06, 0.62))
+	draw_rect(Rect2(0, 0, _w, TALL), Color(0.015, 0.005, 0.06, 0.40))
 	var x := fmod(_w * 0.5, 40.0)
 	while x < _w:
 		draw_line(Vector2(x, 0), Vector2(x, TALL), Color(0.45, 0.45, 1.0, 0.13), 1.5)

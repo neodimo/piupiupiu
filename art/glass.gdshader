@@ -1,6 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded;
-// Frosted glass over the game. What is behind it stays visible as soft colour:
+// Clear, lightly frosted glass over the game. What is behind it stays in sight:
 // sixteen samples of the smaller, blurred copies of the screen the engine already
 // keeps, turned a little at every pixel, which gives the fine grain of real
 // frosted glass and hides the steps between the samples. Bright things behind it
@@ -14,19 +14,19 @@ uniform vec2 size = vec2(100.0);
 uniform float pad = 60.0;
 uniform float radius = 40.0;
 // The colour of the glass, top left to bottom right. The alpha is how milky it is.
-uniform vec4 tint : source_color = vec4(0.44, 0.42, 0.62, 0.30);
-uniform vec4 tint2 : source_color = vec4(0.24, 0.24, 0.44, 0.36);
+uniform vec4 tint : source_color = vec4(0.44, 0.42, 0.62, 0.07);
+uniform vec4 tint2 : source_color = vec4(0.24, 0.24, 0.44, 0.09);
 // The line of light, left to right. The alpha is its strength.
 uniform vec4 rim : source_color = vec4(0.96, 0.92, 1.0, 1.0);
 uniform vec4 rim2 : source_color = vec4(0.86, 0.94, 1.0, 1.0);
 uniform float rim_w = 3.0;
 uniform float light = 0.12;     // how much of the screen's HDR brightness the line takes
 uniform float shade = 0.42;     // the shadow
-uniform float blur = 26.0;
+uniform float blur = 8.0;
 uniform float bevel = 26.0;
 uniform float refr = 30.0;
-uniform float gain = 3.4;       // light the glass gathers
-uniform float cap = 0.155;       // brightest the picture behind may get, so text stays readable
+uniform float gain = 1.7;       // light the glass gathers
+uniform float cap = 0.155;      // brightest the picture behind may get, so text stays readable
 uniform float sat = 1.35;
 
 const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
