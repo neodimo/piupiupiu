@@ -203,7 +203,14 @@ func _shop_row(id: String) -> Control:
 		var x := 22.0 + s + 24.0
 		var right := 156.0
 		var w := card.size.x - x - right - 34.0
-		var high := minf(Look.font().get_multiline_string_size(info.line, HORIZONTAL_ALIGNMENT_LEFT, w, 32).y, 84.0)
+		# Two lines at most: smaller letters before a cut sentence.
+		var letters := 33
+		var high := INF
+		while high > 84.0 and letters > 24:
+			letters -= 1
+			high = Look.font().get_multiline_string_size(info.line, HORIZONTAL_ALIGNMENT_LEFT, w, letters).y
+		high = minf(high, 84.0)
+		line.add_theme_font_size_override("font_size", letters)
 		var top := (card.size.y - 54.0 - high) * 0.5
 		ScreenLayout.place(tile, Rect2(22, 22, s, s))
 		ScreenLayout.place(name, Rect2(x, top, w + 20.0, 54))
@@ -311,7 +318,7 @@ func _layout() -> void:
 	if ScreenLayout.split:
 		act = ScreenLayout.centered(ScreenLayout.actions, Vector2(900, choices), 30.0)
 	else:
-		top = ScreenLayout.safe
+		top = ScreenLayout.low
 		act = Rect2(top.position.x + 40.0, top.end.y - 34.0 - choices, top.size.x - 80.0, choices)
 		top.size.y = act.position.y - 20.0 - top.position.y
 	top.position.y = head.end.y + 14.0
@@ -319,6 +326,8 @@ func _layout() -> void:
 	# The words go under the ring where there is room, and inside it where not.
 	const WORDS := 290.0
 	var ring := minf(top.size.x - 40.0, top.size.y - WORDS - 16.0)
+	if ScreenLayout.is_closed and not ScreenLayout.split:
+		ring = minf(ring, 850.0)   # up to here it curves round the camera's corner
 	var inside := ring < 600.0
 	if inside:
 		ring = minf(top.size.x - 20.0, top.size.y - 10.0)
@@ -362,12 +371,12 @@ func _layout_offer() -> void:
 		plate = ScreenLayout.centered(ScreenLayout.info, Vector2(860, HIGH))
 		list = ScreenLayout.centered(ScreenLayout.actions, Vector2(760, TALL * 2.0 + 24.0))
 	else:
-		var all: Rect2 = ScreenLayout.centered(ScreenLayout.safe, Vector2(860, HIGH + 40.0 + TALL * 2.0 + 24.0))
+		var all: Rect2 = ScreenLayout.centered(ScreenLayout.low, Vector2(960, HIGH + 40.0 + TALL * 2.0 + 24.0))
 		plate = Rect2(all.position, Vector2(all.size.x, HIGH))
 		list = Rect2(all.get_center().x - 380.0, plate.end.y + 40.0, 760.0, TALL * 2.0 + 24.0)
 	ScreenLayout.place(_offer_plate, plate)
-	ScreenLayout.place(_offer_title, Rect2(40.0, 40.0, plate.size.x - 80.0, 90.0))
 	Look.fit(_offer_title, plate.size.x - 80.0, 62)
+	ScreenLayout.place(_offer_title, Rect2(40.0, 40.0, plate.size.x - 80.0, 90.0))
 	ScreenLayout.place(_offer_line, Rect2(50.0, 140.0, plate.size.x - 100.0, plate.size.y - 180.0))
 	ScreenLayout.place(_fresh, Rect2(list.position, Vector2(list.size.x, TALL)))
 	ScreenLayout.place(_keep, Rect2(list.position + Vector2(0, TALL + 24.0), Vector2(list.size.x, TALL)))
@@ -408,6 +417,9 @@ func _layout_shop(head: Rect2, sideways: bool) -> void:
 	var safe: Rect2 = ScreenLayout.safe
 	_list.columns = 2 if sideways else 1
 	var area := Rect2(safe.position.x + 16.0, head.end.y + 10.0, safe.size.x - 32.0, ScreenLayout.view.y - head.end.y - 10.0)
+	if ScreenLayout.is_closed and not sideways:   # the whole width, starting just under the camera
+		var y := maxf(area.position.y, ScreenLayout.lens.end.y)
+		area = Rect2(16.0, y, ScreenLayout.view.x - 32.0, ScreenLayout.view.y - y)
 	if sideways:
 		# The two columns meet either side of the middle of the glass.
 		var mid: float = (ScreenLayout.info.end.x + ScreenLayout.actions.position.x) * 0.5
@@ -416,7 +428,7 @@ func _layout_shop(head: Rect2, sideways: bool) -> void:
 		area.size.x = reach * 2.0
 		_list.add_theme_constant_override("h_separation", int(ScreenLayout.actions.position.x - ScreenLayout.info.end.x) + 20)
 	ScreenLayout.place(_scroll, area)
-	var foot: Rect2 = ScreenLayout.actions if ScreenLayout.split else safe
+	var foot: Rect2 = ScreenLayout.actions if ScreenLayout.split else ScreenLayout.low
 	var w := minf(foot.size.x - 60.0, 1000.0)
 	var y := safe.end.y - 146.0
 	ScreenLayout.place(_back, Rect2(foot.get_center().x - w * 0.5, y, (w - 24.0) * 0.5, 124.0))

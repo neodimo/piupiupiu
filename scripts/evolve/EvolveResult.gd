@@ -114,7 +114,7 @@ func _layout() -> void:
 		head = ScreenLayout.centered(ScreenLayout.info, Vector2(860, high))
 		list = ScreenLayout.centered(ScreenLayout.actions, Vector2(620, body))
 	else:
-		var all: Rect2 = ScreenLayout.centered(ScreenLayout.safe, Vector2(860, high + 40.0 + body))
+		var all: Rect2 = ScreenLayout.centered(ScreenLayout.low, Vector2(960, high + 40.0 + body))
 		head = Rect2(all.position, Vector2(all.size.x, high))
 		list = Rect2(all.get_center().x - 310.0, all.position.y + high + 40.0, 620.0, body)
 	ScreenLayout.place(_plate, head)

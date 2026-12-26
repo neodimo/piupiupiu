@@ -168,6 +168,9 @@ func _layout() -> void:
 	var gaps := GAP * (count - 1) + foot + EDGE * 2.0
 	var corner := Hud.button_rect()
 	var low: Rect2 = ScreenLayout.low
+	if _in_row():
+		_layout_row(count, foot, corner, low)
+		return
 	# One sheet, clear of the display above it and over the progress bar.
 	var pane: Rect2 = ScreenLayout.actions if ScreenLayout.split else low
 	var above := maxf(pane.position.y + 16.0, corner.end.y + 130.0)
@@ -198,9 +201,45 @@ func _layout() -> void:
 	var wide := minf(320.0, w)
 	ScreenLayout.place(_swap, Rect2(x + (w - wide) * 0.5, y, wide, SWAP))
 
+## The folded iPhone Duo on its side is low but wide, with no crease: there the
+## cards stand next to each other under the display, instead of in one half.
+func _in_row() -> bool:
+	return ScreenLayout.is_closed and ScreenLayout.view.x > ScreenLayout.view.y
+
+const _WORDS := 236.0            # under the scene of a standing card
+
+func _layout_row(count: int, foot: float, corner: Rect2, low: Rect2) -> void:
+	if Main.instance != null:
+		Main.instance.show_display(true)
+	var above := corner.end.y + 126.0
+	var below := low.end.y - 122.0
+	var most := low.size.x - 68.0
+	var wide := minf((most - EDGE * 2.0 - GAP * (count - 1)) / count, 560.0)
+	# The scenes want to be half as wide again as they are high.
+	var tall := minf((wide - INSET * 2.0) / 1.5 + INSET + _WORDS, below - above - foot - EDGE * 2.0)
+	var sheet := Vector2(wide * count + GAP * (count - 1) + EDGE * 2.0, tall + foot + EDGE * 2.0)
+	var at := Vector2(low.get_center().x - sheet.x * 0.5, above + (below - above - sheet.y) * 0.5)
+	ScreenLayout.place(_sheet, Rect2(at, sheet))
+	at += Vector2(EDGE, EDGE)
+	for i in count:
+		ScreenLayout.place(_cards[i], Rect2(at + Vector2(i * (wide + GAP), 0.0), Vector2(wide, tall)))
+	ScreenLayout.place(_swap, Rect2(low.get_center().x - 160.0, at.y + tall + GAP, 320.0, SWAP))
+
 ## The scene takes the left of the card and as much of it as it can. The picture,
-## its partners, the name and the dots stand beside it.
+## its partners, the name and the dots stand beside it, or under it on a card that
+## stands in a row.
 func _layout_card(card: Button, scene: Demo, art: Control, title: Label, dots: Pips, mates: Array[Control]) -> void:
+	if card.size.y > 300.0 and _in_row():
+		var top := card.size.y - _WORDS
+		ScreenLayout.place(scene, Rect2(INSET, INSET, card.size.x - INSET * 2.0, top - INSET))
+		ScreenLayout.place(art, Rect2(INSET + 6.0, top + 14.0, 96.0, 96.0))
+		for k in mates.size():
+			ScreenLayout.place(mates[k], Rect2(INSET + 106.0 + k * 104.0, top + 28.0, 102.0, 70.0))
+		Look.fit(title, card.size.x - INSET * 2.0 - 20.0, 52)
+		ScreenLayout.place(title, Rect2(INSET + 12.0, top + 112.0, card.size.x - INSET * 2.0 - 20.0, 62.0))
+		if dots != null:
+			ScreenLayout.place(dots, Rect2(INSET + 14.0, top + 178.0, dots.wide(), 34.0))
+		return
 	var side := clampf(card.size.x * 0.36, 250.0, 340.0)
 	var high := card.size.y - INSET * 2.0
 	ScreenLayout.place(scene, Rect2(INSET, INSET, card.size.x - side - INSET * 2.0, high))

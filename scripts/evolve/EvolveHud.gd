@@ -51,7 +51,7 @@ func _layout() -> void:
 	var safe: Rect2 = ScreenLayout.safe
 	ScreenLayout.place(_row, Rect2(safe.position.x + 60.0, b.end.y + 32.0, 660.0, ICON))
 	ScreenLayout.place(_track, Rect2(b.position.x - 20.0 - 330.0, b.position.y, 330.0, b.size.y))
-	var pane: Rect2 = ScreenLayout.info
+	var pane: Rect2 = ScreenLayout.info if ScreenLayout.is_inner else ScreenLayout.column
 	var top := maxf(b.end.y + 160.0, pane.position.y + 40.0)
 	ScreenLayout.place(_title, Rect2(pane.position.x, top, pane.size.x, 116.0))
 	if _stage != null:
@@ -199,7 +199,7 @@ func resume() -> void:
 		resume())
 
 func _place_stage() -> void:
-	var pane: Rect2 = ScreenLayout.info
+	var pane: Rect2 = ScreenLayout.info if ScreenLayout.split else ScreenLayout.column
 	var b := Hud.button_rect()
 	var size := Vector2(minf(600.0, pane.size.x - 80.0), 300.0)
 	var top := maxf(b.end.y + 160.0, pane.position.y + 40.0)

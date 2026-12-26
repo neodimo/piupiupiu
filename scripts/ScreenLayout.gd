@@ -12,6 +12,10 @@ extends Node
 ## * `low`     - like `safe`, but on the folded Duo held upright it takes the whole
 ##   width of the glass. Only the camera's corner is in the way there, so what
 ##   sits lower down is centred on the screen and not beside an empty strip.
+## * `column`  - like `safe`, but centred on the glass: as wide as fits beside the
+##   camera's corner, so narrow things can be in the middle at any height.
+## * `lens`    - the camera itself. Lists that scroll may run past the rest of its
+##   corner, never under this.
 ##
 ## Upright phones stack both in `safe`. Sideways, `info` is the left half and
 ## `actions` the right. Opened upright, they are the top and bottom halves. On
@@ -40,9 +44,11 @@ const TALL_PHONE_ASPECT := 1.6
 const INNER_MIN_SHORT_PT := 600.0
 ## Width of the folding region to keep clear.
 const CREASE_PT := 40.0
-## How far down the camera's corner of the outer display is left alone, with room
-## for the Dynamic Island that can grow out of it.
-const CAMERA_PT := 215.0
+## The camera's corner of the outer display. iOS reports it as 84 x 170 pt in the
+## simulator, camera and Dynamic Island together; the camera alone ends 67 pt from
+## either edge.
+const CAMERA_PT := 176.0
+const LENS_PT := 74.0
 const DUO_MODEL := "iPhone19,4"
 const GAP := 40.0
 
@@ -60,6 +66,8 @@ const SIM_SCREENS := {
 var view := Vector2(1080, 1920)
 var safe := Rect2(0, 0, 1080, 1920)
 var low := Rect2(0, 0, 1080, 1920)
+var column := Rect2(0, 0, 1080, 1920)
+var lens := Rect2()
 var info := Rect2(0, 0, 1080, 1920)
 var actions := Rect2(0, 0, 1080, 1920)
 var crease: Crease = Crease.NONE
@@ -67,6 +75,8 @@ var crease: Crease = Crease.NONE
 var split := false
 ## True on the Duo's inner display.
 var is_inner := false
+## True on its outer one, which is short and wide for a phone.
+var is_closed := false
 
 var _sim := ""
 var _seen_px := Vector2i.ZERO
@@ -138,10 +148,16 @@ func _refresh() -> void:
 	var u := ins * units_per_px
 	safe = Rect2(u.x, u.y, view.x - u.x - u.z, view.y - u.y - u.w)
 
+	is_closed = not tall_phone and short_pt < INNER_MIN_SHORT_PT
 	low = safe
-	if not tall_phone and view.y > view.x and short_pt < INNER_MIN_SHORT_PT and u.z > 0.0 and u.x <= 0.0 and u.y <= 0.0:
+	column = safe
+	lens = Rect2()
+	if is_closed and view.y > view.x and u.z > 0.0 and u.x <= 0.0 and u.y <= 0.0:
 		var top := CAMERA_PT * scale * units_per_px
 		low = Rect2(0.0, top, view.x, safe.end.y - top)
+		column = Rect2(u.z, 0.0, view.x - u.z * 2.0, safe.end.y)
+		var eye := LENS_PT * scale * units_per_px
+		lens = Rect2(view.x - eye, 0.0, eye, eye)
 
 	var was_inner := is_inner
 	is_inner = short_pt >= INNER_MIN_SHORT_PT and _is_phone()
@@ -163,7 +179,8 @@ func _split_panes(wide: bool, crease_units: float) -> void:
 	actions = safe
 	if not split:
 		return
-	var gap := maxf(GAP, crease_units)
+	# Only a crease needs a wide gutter.
+	var gap := maxf(GAP, crease_units) if is_inner else 28.0
 	# The crease is in the middle of the glass, which is not the middle of the
 	# safe area when the camera column takes one side.
 	var mid := view * 0.5 if is_inner else safe.get_center()

@@ -64,7 +64,7 @@ The arena is close to black, and only light things are bright: `art/backdrop.gds
 Sprites, icons and the logo are in `art/neon/`. The typeface is Quicksand, under the SIL Open Font License (`art/fonts/Quicksand-OFL.txt`), which ships inside the app.
 
 ## Screens
-`scripts/ScreenLayout.gd` is the only place that knows the shape of the screen. Every screen asks it for the safe area and for the two halves either side of the iPhone Duo's crease, and re-lays itself out when the phone is opened, closed or turned.
+`scripts/ScreenLayout.gd` is the only place that knows the shape of the screen. Every screen asks it for the safe area and for the two halves either side of the iPhone Duo's crease, and re-lays itself out when the phone is opened, closed or turned. On the closed Duo held upright only the camera's corner is taken, so screens use `low` (the whole width, below that corner) or `column` (centred, any height) there and not `safe`.
 
 On a desktop, press **F** to step through the phone screens, or start on one with `PIU_SCREEN=duo_inner_landscape`. `godot --headless --path . -s tools/layout_check.gd` checks every screen of the game on all of them.
 

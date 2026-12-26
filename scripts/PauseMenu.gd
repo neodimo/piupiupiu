@@ -35,7 +35,7 @@ func _layout() -> void:
 	const TITLE := 128.0
 	const GAP := 22.0
 	const EDGE := 30.0
-	const WIDTH := 740.0
+	const WIDTH := 800.0
 	const TALL := 132.0
 	var count := _buttons.size()
 	var body := TALL * count + GAP * (count - 1)

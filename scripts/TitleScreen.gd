@@ -49,30 +49,51 @@ func _mode(caption: String, line: String, icon: String, look: Dictionary, action
 		ScreenLayout.place(words, Rect2(160.0, s.y * 0.5 + 8.0, s.x - 200.0, 46.0)))
 	_modes.append(b)
 
-## Logo above the buttons on an upright phone; otherwise logo in one half and
-## buttons in the other, so an opened iPhone Duo's crease falls between them.
+## The logo is as large as the screen allows. It stands above the buttons on an
+## upright phone; otherwise it has one half and they have the other, so an opened
+## iPhone Duo's crease falls between them.
+##
+## Its three lines step down to the right, so on the folded Duo the first one ends
+## well short of the camera's corner and the logo can have the whole width.
 func _layout() -> void:
 	const TALL := 168.0
 	const GAP := 28.0
-	const WIDTH := 780.0
 	const HIGH := TALL * 2.0 + GAP
+	var view: Vector2 = ScreenLayout.view
 	var safe: Rect2 = ScreenLayout.low
-	var logo := safe
+	var gear := Hud.button_rect()
+	var logo: Rect2
 	var box: Rect2
-	if ScreenLayout.split:
-		logo = ScreenLayout.info
-		box = ScreenLayout.centered(ScreenLayout.actions, Vector2(WIDTH, HIGH))
+	if ScreenLayout.is_closed and ScreenLayout.split:
+		box = Rect2(safe.end.x - 38.0 - 640.0, safe.get_center().y - HIGH * 0.5, 640.0, HIGH)
+		logo = Rect2(40.0, 30.0, box.position.x - 80.0, view.y - 60.0)
+	elif ScreenLayout.split:
+		logo = ScreenLayout.info.grow(-34.0)
+		box = ScreenLayout.centered(ScreenLayout.actions, Vector2(860.0, HIGH))
+	elif ScreenLayout.is_closed:
+		gear.position = Vector2(view.x - 38.0 - gear.size.x, safe.end.y - 14.0 - gear.size.y)
+		var wide := minf(1040.0, view.x - 76.0)
+		box = Rect2((view.x - wide) * 0.5, gear.position.y - 30.0 - HIGH, wide, HIGH)
+		logo = Rect2(32.0, 40.0, view.x - 64.0, box.position.y - 70.0)
 	else:
-		box = Rect2(safe.get_center().x - WIDTH * 0.5, safe.end.y - HIGH - 110.0, WIDTH, HIGH)
-		logo.position.y += 60.0
-		logo.size.y = box.position.y - 40.0 - logo.position.y
-	_logo_rest = logo.grow_individual(-30.0, -13.0, -30.0, -13.0)
-	ScreenLayout.place($UI/Logo, _logo_rest)
-	$UI/Logo.pivot_offset = _logo_rest.size * 0.5
+		var wide := minf(900.0, safe.size.x - 100.0)
+		box = Rect2(safe.get_center().x - wide * 0.5, safe.end.y - HIGH - 130.0, wide, HIGH)
+		logo = Rect2(30.0, gear.end.y - 40.0, view.x - 60.0, box.position.y - 40.0 - gear.end.y)
+	_place_logo(logo)
 	for i in 2:
 		ScreenLayout.place(_modes[i], Rect2(box.position + Vector2(0, i * (TALL + GAP)), Vector2(box.size.x, TALL)))
-	ScreenLayout.place(_settings, Hud.button_rect())
-	ScreenLayout.place(_version, Rect2(safe.end.x - 230.0, safe.end.y - 56.0, 190.0, 40.0))
+	ScreenLayout.place(_settings, gear)
+	var corner := Vector2(gear.position.x - 30.0, gear.get_center().y + 20.0) if gear.position.y > view.y * 0.5 else safe.end - Vector2(40.0, 16.0)
+	ScreenLayout.place(_version, Rect2(corner - Vector2(190.0, 40.0), Vector2(190.0, 40.0)))
+
+## Fit the handwriting itself into `pane`, not the empty edge of its picture.
+func _place_logo(pane: Rect2) -> void:
+	const INK := Rect2(26.0, 34.0, 703.0, 656.0)   # where the letters are in logo.png
+	var art: Vector2 = ($UI/Logo as TextureRect).texture.get_size()
+	var s := minf(pane.size.x / INK.size.x, pane.size.y / INK.size.y)
+	_logo_rest = Rect2(pane.get_center() - INK.get_center() * s, art * s)
+	ScreenLayout.place($UI/Logo, _logo_rest)
+	$UI/Logo.pivot_offset = INK.get_center() * s
 
 ## Animated logo: gentle bob + breathing pulse around wherever it was placed.
 func _process(delta: float) -> void:

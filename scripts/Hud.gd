@@ -154,8 +154,9 @@ func _layout() -> void:
 	ScreenLayout.place(_bar, Rect2(low.position.x + 34.0, low.end.y - 48.0, low.size.x - 68.0, 30.0))
 	ScreenLayout.place(_fps, Rect2(low.position.x + 34.0, low.end.y - 106.0, 128.0, 44.0))
 	ScreenLayout.place(_version, Rect2(low.end.x - 34.0 - 128.0, low.end.y - 106.0, 128.0, 44.0))
-	ScreenLayout.place(_flash, Rect2(ScreenLayout.info.position.x, maxf(b.end.y + 40.0, ScreenLayout.info.position.y), ScreenLayout.info.size.x, 80.0))
-	var over: Rect2 = ScreenLayout.centered(ScreenLayout.info, Vector2(720.0, 440.0))
+	var pane: Rect2 = ScreenLayout.info if ScreenLayout.is_inner else ScreenLayout.column
+	ScreenLayout.place(_flash, Rect2(pane.position.x, maxf(b.end.y + 40.0, pane.position.y), pane.size.x, 80.0))
+	var over: Rect2 = ScreenLayout.centered(pane, Vector2(720.0, 440.0))
 	ScreenLayout.place(_over, over)
 	ScreenLayout.place(_over_title, Rect2(0.0, 44.0, over.size.x, 84.0))
 	ScreenLayout.place(_over_score, Rect2(0.0, 134.0, over.size.x, 160.0))

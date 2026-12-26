@@ -45,6 +45,7 @@ func _check_version() -> void:
 
 func _check_screen(screen: String) -> void:
 	await _open("TitleScreen")
+	_check_logo(screen)
 	await _inspect(screen, "title")
 	await _open("Settings")
 	await _inspect(screen, "settings")
@@ -59,6 +60,35 @@ func _check_screen(screen: String) -> void:
 	game._on_game_over()
 	await _inspect(screen, "game_over")
 	await _check_evolve(screen)
+
+## The logo's letters have to be large, on the screen, and off the camera's corner,
+## the crease and the buttons.
+func _check_logo(screen: String) -> void:
+	var logo: TextureRect = current_scene.get_node("UI/Logo")
+	var img := logo.texture.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var s: float = logo.size.x / img.get_width()
+	var at: Vector2 = current_scene._logo_rest.position
+	var letters := Rect2(at + Vector2(26, 34) * s, Vector2(703, 656) * s)
+	_checked += 1
+	if not Rect2(Vector2.ZERO, _layout.view).encloses(letters):
+		_fail(screen + "/title", "the logo leaves the screen: %s" % letters)
+	if letters.size.x < minf(_layout.view.x, _layout.view.y) * 0.5:
+		_fail(screen + "/title", "the logo is only %d wide" % letters.size.x)
+	var keep_off: Array[Rect2] = [_layout.lens, _crease_rect(), current_scene._settings.get_global_rect()]
+	for b: Button in current_scene._modes:
+		keep_off.append(b.get_global_rect())
+	var corner: Rect2 = Rect2(_layout.safe.end.x, 0, _layout.view.x - _layout.safe.end.x, _layout.low.position.y)
+	if _layout.lens.has_area():
+		keep_off.append(corner)
+	for y in range(0, img.get_height(), 5):
+		for x in range(0, img.get_width(), 5):
+			if img.get_pixel(x, y).a > 0.5:
+				for r in keep_off:
+					if r.has_point(at + Vector2(x, y) * s):
+						_fail(screen + "/title", "the logo touches %s" % r)
+						return
 
 ## The Evolve mode's own screens, each with as much on it as there can be.
 func _check_evolve(screen: String) -> void:
@@ -174,6 +204,7 @@ func _inspect(screen: String, state: String) -> void:
 	await _frames(3)
 	var where := "%s/%s" % [screen, state]
 	var safe: Rect2 = _layout.safe.grow(1.0)
+	var lens: Rect2 = _layout.lens
 	var crease := _crease_rect()
 	var found: Array[Dictionary] = []
 	# A full-screen menu covers what is under it, so look at the menu alone.
@@ -190,14 +221,21 @@ func _inspect(screen: String, state: String) -> void:
 			continue
 		_checked += 1
 		var label := "%s '%s'" % [c.get_class(), c.get("text")]
+		if c is Label and c.clip_text and c.get_line_count() * c.get_line_height() > c.size.y + 12.0:
+			_fail(where, "%s is cut short" % label)
 		if _in_scroll(c):
-			# Scrolled rows only have to fit sideways.
-			if r.position.x < safe.position.x or r.end.x > safe.end.x:
+			# Scrolled rows only have to fit sideways. On the folded Duo held upright
+			# they have the whole width and start under the camera itself.
+			var room: Rect2 = safe if not lens.has_area() else (_layout.low as Rect2).grow(-20.0)
+			if r.position.x < room.position.x or r.end.x > room.end.x:
 				_fail(where, "%s is wider than the safe area %s" % [label, r])
+			var window := _window_of(c)
+			if window.intersects(lens):
+				_fail(where, "%s can scroll under the camera" % label)
 			if _layout.crease == _layout.Crease.VERTICAL and r.intersects(crease):
 				_fail(where, "%s crosses the crease" % label)
 			continue
-		if not safe.encloses(r) and not (_layout.low as Rect2).grow(1.0).encloses(r):
+		if not safe.encloses(r) and not (_layout.low as Rect2).grow(1.0).encloses(r) and not (_layout.column as Rect2).grow(1.0).encloses(r):
 			_fail(where, "%s leaves the safe area: %s outside %s" % [label, r, safe])
 		if r.intersects(crease):
 			_fail(where, "%s crosses the crease" % label)
@@ -229,6 +267,12 @@ func _in_scroll(c: Node) -> bool:
 			return true
 		c = c.get_parent()
 	return false
+
+## What shows of the list that `c` is in.
+func _window_of(c: Node) -> Rect2:
+	while not c is ScrollContainer:
+		c = c.get_parent()
+	return (c as Control).get_global_rect()
 
 ## Where the text itself is, since a label's box can be wider than its words.
 func _drawn_rect(c: Control) -> Rect2:

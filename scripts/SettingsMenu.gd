@@ -213,10 +213,14 @@ func _layout() -> void:
 	var left: Rect2
 	var right: Rect2
 	if sideways:
-		left = ScreenLayout.info.grow_individual(-34, -24, -10, -10)
-		right = ScreenLayout.actions.grow_individual(-10, -24, -34, -20)
+		var side := 14.0 if ScreenLayout.is_closed else 34.0
+		left = ScreenLayout.info.grow_individual(-side, -24, -10, -10)
+		right = ScreenLayout.actions.grow_individual(-10, -24, -side, -20)
 	else:
 		var r: Rect2 = ScreenLayout.safe.grow_individual(0, -24, 0, -20)
+		if ScreenLayout.is_closed:   # the whole width, starting just under the camera
+			r = Rect2(0.0, maxf(24.0, ScreenLayout.lens.end.y - HEAD), ScreenLayout.view.x, 0.0)
+			r.size.y = ScreenLayout.safe.end.y - 20.0 - r.position.y
 		var w := minf(r.size.x - 68.0, 1200.0)
 		left = Rect2(r.get_center().x - w * 0.5, r.position.y, w, r.size.y)
 		right = Rect2(left.position.x, r.position.y, w, r.size.y)
@@ -255,9 +259,9 @@ func _reapply() -> void:
 
 func _slider(parent: Node, name: String, value: float, lo: float, hi: float, step: float, on_change: Callable) -> HSlider:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
+	row.add_theme_constant_override("separation", 18)
 	var lbl := Look.label(name, 40, Look.INK, 700, HORIZONTAL_ALIGNMENT_LEFT)
-	lbl.custom_minimum_size = Vector2(316, 0)
+	lbl.custom_minimum_size = Vector2(300, 0)
 	row.add_child(lbl)
 	var s := HSlider.new()
 	s.min_value = lo
@@ -273,7 +277,7 @@ func _slider(parent: Node, name: String, value: float, lo: float, hi: float, ste
 	for state in ["grabber", "grabber_highlight", "grabber_disabled"]:
 		s.add_theme_icon_override(state, _knob())
 	var val := Look.label("%.2f" % value, 34, Look.SOFT, 700, HORIZONTAL_ALIGNMENT_RIGHT)
-	val.custom_minimum_size = Vector2(106, 0)
+	val.custom_minimum_size = Vector2(88, 0)
 	s.value_changed.connect(func(v):
 		val.text = "%.2f" % v
 		on_change.call(v))

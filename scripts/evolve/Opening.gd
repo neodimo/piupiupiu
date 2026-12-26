@@ -184,7 +184,7 @@ class Finger extends Control:
 	func _draw() -> void:
 		if _a <= 0.01 or not is_instance_valid(opening):
 			return
-		var pane: Rect2 = ScreenLayout.actions if ScreenLayout.split else ScreenLayout.safe
+		var pane: Rect2 = ScreenLayout.actions if ScreenLayout.split else ScreenLayout.column
 		var from := Vector2(pane.get_center().x - 90.0, pane.end.y - pane.size.y * (0.30 if not ScreenLayout.split else 0.42))
 		var press := smoothstep(0.05, 0.3, _t) * (1.0 - smoothstep(1.75, 2.0, _t))
 		var go := ease(clampf((_t - 0.4) / 1.1, 0.0, 1.0), -2.0)
